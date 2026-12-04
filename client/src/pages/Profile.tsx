@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import "../style/common.css";
 import { ImageBlock } from "../components/image_block/ImageBlock";
+import kacoSilhouette from "../images/kaco-silhouette.png";
 import ProfileSidebar from "../components/profile/ProfileSidebar";
 import ProfileDashboard from "../components/profile/ProfileDashboard";
 import PageTitle from "../components/PageTitle";
@@ -18,6 +19,7 @@ const Profile = () => {
         <div className="absolute inset-0 z-0 flex justify-end overflow-hidden">
           <ImageBlock
             pageKey="mascot-bg"
+            fallbackSrc={kacoSilhouette}
             alt="Profile Background"
             style={{ width: "100vw", height: "auto" }}
             editable={false}

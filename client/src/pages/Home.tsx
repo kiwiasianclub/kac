@@ -2,6 +2,7 @@ import "../style/common.css";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ImageBlock } from "../components/image_block/ImageBlock.tsx";
+import kacoSilhouette from "../images/kaco-silhouette.png";
 import ImageSlider from "../components/ImageSlider";
 import kacoVector from "../images/kaco-vector.png";
 import SponsorCard from "../components/SponsorCard";
@@ -282,6 +283,7 @@ const Home = () => {
         <div className="hidden lg:block lg:justify-self-end lg:relative">
           <ImageBlock
             pageKey="mascot-bg"
+            fallbackSrc={kacoSilhouette}
             alt="Events"
             style={{ width: "90vw" }}
             editable={false}
