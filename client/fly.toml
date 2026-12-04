@@ -3,7 +3,7 @@
 # See https://fly.io/docs/reference/configuration/ for information about how to use this file.
 #
 
-app = 'kac-client'
+app = 'kiwiasianclub-web'
 primary_region = 'syd'
 
 [build]

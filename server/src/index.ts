@@ -30,13 +30,8 @@ const app: express.Application = express();
 const mongoUser = encodeURIComponent(process.env.MONGODB_USER ?? "");
 const mongoPassword = encodeURIComponent(process.env.MONGODB_PASSWORD ?? "");
 
-const mongoSrvUrl = `mongodb+srv://${mongoUser}:${mongoPassword}@kac-prod.cf1fyh5.mongodb.net/?appName=kac-prod`;
-const mongoStandardUrl =
-  `mongodb://${mongoUser}:${mongoPassword}` +
-  "@ac-pcfgzmm-shard-00-00.cf1fyh5.mongodb.net:27017," +
-  "ac-pcfgzmm-shard-00-01.cf1fyh5.mongodb.net:27017," +
-  "ac-pcfgzmm-shard-00-02.cf1fyh5.mongodb.net:27017/" +
-  "?tls=true&replicaSet=atlas-b12118-shard-0&authSource=admin&appName=kac-prod";
+const mongoSrvUrl = `mongodb+srv://${mongoUser}:${mongoPassword}@kac-prod.yz27jir.mongodb.net/?appName=kac-prod`;
+const mongoStandardUrl = mongoSrvUrl;
 
 const isSrvLookupError = (err: unknown) => {
   const nodeError = err as NodeJS.ErrnoException;
