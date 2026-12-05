@@ -264,7 +264,7 @@ const EventSignupForm = ({
 
   const signUpsOpenBanner = registrationRequired &&
     event.signUpStatus === "Open" && (
-      <h2 className="uppercase text-[1.6rem] lg:text-[3rem] text-center font-monospace font-medium mb-4">
+      <h2 data-c="heading" className="uppercase text-[1.6rem] lg:text-[3rem] text-center font-monospace font-medium mb-4">
         Sign-ups Open!!
       </h2>
     );
@@ -367,7 +367,7 @@ const EventSignupForm = ({
   };
 
   return (
-    <div className="bg-yellow-light mb-16 lg:mb-40">
+    <div data-c="event-page" className="bg-yellow-light mb-16 lg:mb-40">
       <div className="pt-8 mobile-shell">
         <a
           href="/events"
@@ -378,7 +378,7 @@ const EventSignupForm = ({
         </a>
 
         <div className="mx-10 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <h2 className="text-[2.8rem] lg:text-[4.2rem] font-sans font-bold uppercase break-words">
+          <h2 data-c="heading" className="text-[2.8rem] lg:text-[4.2rem] font-sans font-bold uppercase break-words">
             {event.title}
           </h2>
           {adminActions && <div className="shrink-0">{adminActions}</div>}
@@ -405,7 +405,7 @@ const EventSignupForm = ({
         {/* Right - Description & Form */}
         <div className="flex flex-col w-full min-w-0 xl:min-w-190 2xl:max-w-[48vw]">
           <div className="max-lg:hidden">{signUpsOpenBanner}</div>
-          <div className="bg-white rounded-3xl lg:rounded-4xl px-6 lg:px-10 xl:px-18 pb-8 pt-7 lg:pb-10 lg:pt-10 shadow-[6px_6px] lg:shadow-[8px_8px] shadow-yellow-medium">
+          <div data-c="signup-card" className="bg-white rounded-3xl lg:rounded-4xl px-6 lg:px-10 xl:px-18 pb-8 pt-7 lg:pb-10 lg:pt-10 shadow-[6px_6px] lg:shadow-[8px_8px] shadow-yellow-medium">
             <div>
               {/* Top-left Back Button for Form Steps */}
               {registrationRequired &&
@@ -755,16 +755,6 @@ const EventSignupForm = ({
               {/* Step 4: Completion Message */}
               {registrationRequired && currentStep === 4 && userSignedUp && (
                 <div className="flex flex-col align-middle pt-6 pb-2 gap-4 items-center">
-                  <ImageBlock
-                    pageKey="mascot-small"
-                    alt="Small Mascot"
-                    style={{
-                      maxWidth: "20%",
-                      height: "auto",
-                      rotate: "-10deg",
-                    }}
-                    editable={true}
-                  />
                   <p className="mt-2 font-alan-sans text-[0.95rem]! lg:text-[1rem]! text-center w-[90%] lg:w-[70%]">
                     {ticket?.status === "waitlisted"
                       ? "Thank you for joining the waitlist. Your place is not confirmed yet."
@@ -853,6 +843,7 @@ const EventSignupForm = ({
                         type="button"
                         disabled={isSubmitting}
                         onClick={handleSubmit}
+                        data-c="event-button"
                         className="cursor-pointer w-fit! h-10 mt-8! rounded-3xl text-blue-medium pointer-fine:hover:text-yellow-light active:text-yellow-light bg-yellow-dark! pointer-fine:hover:bg-blue-medium! active:bg-blue-medium! duration-200 shadow-[2px_4px] shadow-yellow-medium pointer-fine:hover:shadow-gray-400 disabled:opacity-50"
                       >
                         <p className="py-2 px-6 lg:px-12 text-[0.95rem]! lg:text-lg!">

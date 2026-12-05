@@ -5,7 +5,12 @@ import { AdminRoute } from "../auth/AdminRoute.tsx";
 import { useState } from "react";
 
 export type AdminSection =
-  "members" | "responses" | "events" | "pricing" | "digital-card";
+  | "members"
+  | "responses"
+  | "events"
+  | "pricing"
+  | "digital-card"
+  | "colours";
 
 const Admin = () => {
   const [activeSection, setActiveSection] = useState<AdminSection>("members");

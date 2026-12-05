@@ -9,6 +9,7 @@ const eventSchema = new Schema(
     description: { type: String, required: true },
     imageUrl: { type: String, required: true },
     datetime: { type: Date, required: true },
+    location: { type: String, trim: true, maxlength: 200, default: "" },
     price: {
       type: Number,
       default: 0,

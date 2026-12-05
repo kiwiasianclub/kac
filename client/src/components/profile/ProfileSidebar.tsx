@@ -9,6 +9,11 @@ import { useAuth } from "../../auth/useAuth";
 import type { ProfileSection } from "../../pages/Profile.tsx";
 import "../../style/image_block/ImageBlock.css";
 import { UploadModal } from "../image_block/UploadModal.tsx";
+import { saveCurrentProfileImagePosition } from "../../api/imageApi";
+import {
+  imagePositionStyle,
+  type PhotoPosition,
+} from "../../util/photoPosition";
 
 const profileImageUpdatedEvent = "profile-image-updated";
 
@@ -28,6 +33,7 @@ export default function ProfileSidebar({
     Set<string>
   >(() => new Set());
   const [showProfileUpload, setShowProfileUpload] = useState(false);
+  const [photoPosition, setPhotoPosition] = useState<PhotoPosition>({});
 
   const navItems: { icon: LucideIcon; label: string; value: ProfileSection }[] =
     [
@@ -41,6 +47,7 @@ export default function ProfileSidebar({
     try {
       const image = await getCurrentProfileImage();
       setProfileImageUrl(image.signedUrl ?? null);
+      setPhotoPosition(image);
     } catch (error) {
       console.error("Failed to load profile image:", error);
     } finally {
@@ -99,6 +106,11 @@ export default function ProfileSidebar({
                 alt="Profile"
                 className="h-full w-full object-cover"
                 src={imageUrl}
+                style={
+                  storedProfileImage
+                    ? imagePositionStyle(photoPosition)
+                    : undefined
+                }
                 onError={handleProfileImageError}
               />
             ) : isProfileImageLoading ? (
@@ -170,6 +182,10 @@ export default function ProfileSidebar({
           }}
           title="UPLOAD PROFILE PICTURE"
           uploadImage={postCurrentProfileImage}
+          loadImage={getCurrentProfileImage}
+          savePosition={saveCurrentProfileImagePosition}
+          frame={{ aspect: 1, fit: "cover" }}
+          round
         />
       ) : null}
     </aside>

@@ -13,6 +13,9 @@ export async function createExec({
   greenFlag,
   redFlag,
   emojis,
+  imageX,
+  imageY,
+  imageZoom,
 }: {
   imageURL: string;
   displayName: string;
@@ -26,6 +29,9 @@ export async function createExec({
   greenFlag: string;
   redFlag: string;
   emojis: string;
+  imageX: string;
+  imageY: string;
+  imageZoom: string;
 }) {
   const res = api.post("/executives/", {
     imageURL,
@@ -40,6 +46,9 @@ export async function createExec({
     greenFlag,
     redFlag,
     emojis,
+    imageX,
+    imageY,
+    imageZoom,
   });
   return res.then((response) => response.data);
 }
@@ -59,6 +68,9 @@ export async function editExec(
     greenFlag,
     redFlag,
     emojis,
+    imageX,
+    imageY,
+    imageZoom,
   }: {
     imageURL: string;
     displayName: string;
@@ -72,6 +84,9 @@ export async function editExec(
     greenFlag: string;
     redFlag: string;
     emojis: string;
+    imageX: string;
+    imageY: string;
+    imageZoom: string;
   }
 ) {
   const execData = {
@@ -87,6 +102,9 @@ export async function editExec(
     greenFlag,
     redFlag,
     emojis,
+    imageX,
+    imageY,
+    imageZoom,
   };
   const res = api.put(`/executives/${id}`, execData);
   return res.then((response) => response.data);

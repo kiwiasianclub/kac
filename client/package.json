@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:live": "vite --mode live --open"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
@@ -27,6 +28,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hot-toast": "^2.6.0",
+    "react-icons": "^5.7.0",
     "react-router-dom": "^7.13.1",
     "react-string-replace": "^2.0.1",
     "tailwind": "^4.0.0",

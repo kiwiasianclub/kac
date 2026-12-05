@@ -1,15 +1,15 @@
-import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  PutObjectCommand,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { Image } from "../model/image";
 import { User } from "../model/user";
 import { s3BucketName, s3Client } from "../config/aws";
+import {
+  deleteImageFiles,
+  makeImageCopies,
+  signImageUrls,
+} from "../util/imageCopies";
 
 const compressImageIfPossible = async (file: Express.Multer.File) => {
   let fileBuffer = file.buffer;
@@ -30,7 +30,14 @@ const compressImageIfPossible = async (file: Express.Multer.File) => {
 
   if (mimeType.startsWith("image/") && !mimeType.includes("svg")) {
     try {
-      fileBuffer = await sharp(file.buffer).webp({ quality: 80 }).toBuffer();
+      // rotate() keeps phone photos the right way up.
+      const { data, info } = await sharp(file.buffer)
+        .rotate()
+        .webp({ quality: 80 })
+        .toBuffer({ resolveWithObject: true });
+      fileBuffer = data;
+      width = info.width;
+      height = info.height;
       mimeType = "image/webp";
       const nameWithoutExt = originalName.includes(".")
         ? originalName.split(".").slice(0, -1).join(".")
@@ -43,8 +50,6 @@ const compressImageIfPossible = async (file: Express.Multer.File) => {
   return { fileBuffer, mimeType, originalName, width, height };
 };
 
-const signedUrlExpirySeconds = 60 * 15;
-
 const normaliseOptionalString = (value: unknown) => {
   if (typeof value !== "string") return null;
 
@@ -52,19 +57,19 @@ const normaliseOptionalString = (value: unknown) => {
   return trimmed.length > 0 ? trimmed : null;
 };
 
+// If this fails the full-size photo is still used, and it is retried later.
+const tryMakingCopies = async (image: any, buffer: Buffer) => {
+  try {
+    await makeImageCopies(image, buffer);
+  } catch (error) {
+    console.error("Could not make smaller copies:", error);
+  }
+};
+
 const getProfileImageTag = (userId: unknown) =>
   `profile-image:${String(userId)}`;
 
 const buildSignedImageResponse = async (image: any) => {
-  const signedUrl = await getSignedUrl(
-    s3Client,
-    new GetObjectCommand({
-      Bucket: image.bucket,
-      Key: image.s3Key,
-    }),
-    { expiresIn: signedUrlExpirySeconds }
-  );
-
   return {
     id: image._id,
     originalName: image.originalName,
@@ -76,7 +81,10 @@ const buildSignedImageResponse = async (image: any) => {
     uploadedAt: image.uploadedAt,
     tag: image.tag,
     galleryKey: image.galleryKey,
-    signedUrl,
+    imageX: image.imageX,
+    imageY: image.imageY,
+    imageZoom: image.imageZoom,
+    ...(await signImageUrls(image)),
   };
 };
 
@@ -120,14 +128,11 @@ const replaceImageForTag = async (
     throw new Error("Failed to upload image to storage");
   }
 
+  await tryMakingCopies(image, fileBuffer);
+
   if (existing) {
     try {
-      await s3Client.send(
-        new DeleteObjectCommand({
-          Bucket: existing.bucket,
-          Key: existing.s3Key,
-        })
-      );
+      await deleteImageFiles(existing);
       await existing.deleteOne();
     } catch (s3Error) {
       console.error("Failed to delete old S3 object:", s3Error);
@@ -162,6 +167,9 @@ export const uploadImage: RequestHandler = async (req, res) => {
 
     const galleryKey = req.body.galleryKey === "true";
 
+    const year = Number.parseInt(String(req.body.galleryYear), 10);
+    const galleryYear = galleryKey && !Number.isNaN(year) ? year : undefined;
+
     // galleryKey === false: slot mode — replace existing slot image for this tag.
     if (!galleryKey) {
       const existingSlotImages = await Image.find({
@@ -171,12 +179,7 @@ export const uploadImage: RequestHandler = async (req, res) => {
 
       for (const existing of existingSlotImages) {
         try {
-          await s3Client.send(
-            new DeleteObjectCommand({
-              Bucket: existing.bucket,
-              Key: existing.s3Key,
-            })
-          );
+          await deleteImageFiles(existing);
           await Image.deleteOne({ _id: existing._id });
         } catch (s3Error) {
           // Keep the Mongo record so the orphaned S3 object stays tracked and
@@ -205,6 +208,7 @@ export const uploadImage: RequestHandler = async (req, res) => {
       bucket: s3BucketName,
       tag,
       galleryKey,
+      galleryYear,
     });
 
     try {
@@ -222,6 +226,8 @@ export const uploadImage: RequestHandler = async (req, res) => {
       res.status(500).json({ message: "Failed to upload image to storage" });
       return;
     }
+
+    await tryMakingCopies(newImage, fileBuffer);
 
     const response = await buildSignedImageResponse(newImage);
     res.status(201).json(response);
@@ -296,7 +302,11 @@ export const getGalleryImagesByTagAndYear: RequestHandler = async (
     const images = await Image.find({
       tag,
       galleryKey: true,
-      uploadedAt: { $gte: start, $lt: end },
+      // Older photos have no galleryYear, so go by when they were uploaded.
+      $or: [
+        { galleryYear: year },
+        { galleryYear: null, uploadedAt: { $gte: start, $lt: end } },
+      ],
     })
       .sort({ uploadedAt: 1 })
       .lean();
@@ -308,19 +318,13 @@ export const getGalleryImagesByTagAndYear: RequestHandler = async (
 
     const mappedImages = await Promise.all(
       images.map(async (image) => {
-        const signedUrl = await getSignedUrl(
-          s3Client,
-          new GetObjectCommand({ Bucket: image.bucket, Key: image.s3Key }),
-          { expiresIn: signedUrlExpirySeconds }
-        );
-
         return {
           id: image._id,
           originalName: image.originalName,
           width: image.width,
           height: image.height,
           uploadedAt: image.uploadedAt,
-          signedUrl,
+          ...(await signImageUrls(image)),
         };
       })
     );
@@ -395,5 +399,127 @@ export const listImages: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("Error listing images:", error);
     res.status(500).json({ message: "Failed to list images" });
+  }
+};
+
+// Where a photo sits inside its frame. Returns null if anything isn't a number.
+const readPosition = (body: Record<string, unknown> | undefined) => {
+  const read = (value: unknown, min: number, max: number) => {
+    const parsed = value === "" || value == null ? Number.NaN : Number(value);
+    return Number.isFinite(parsed)
+      ? Math.min(max, Math.max(min, parsed))
+      : null;
+  };
+
+  const imageX = read(body?.imageX, 0, 100);
+  const imageY = read(body?.imageY, 0, 100);
+  const imageZoom = read(body?.imageZoom, 1, 3);
+
+  if (imageX === null || imageY === null || imageZoom === null) return null;
+  return { imageX, imageY, imageZoom };
+};
+
+const savePositionForTag = async (
+  tag: string,
+  body: Record<string, unknown> | undefined,
+  res: Parameters<RequestHandler>[1]
+) => {
+  const position = readPosition(body);
+  if (!position) {
+    res.status(400).json({ message: "imageX, imageY and imageZoom needed" });
+    return;
+  }
+
+  const image = await Image.findOneAndUpdate(
+    { tag, galleryKey: false },
+    position,
+    { sort: { uploadedAt: -1 }, returnDocument: "after" }
+  );
+
+  if (!image) {
+    res.status(404).json({ message: "Image not found" });
+    return;
+  }
+
+  res.json(await buildSignedImageResponse(image));
+};
+
+export const updateImagePositionByTag: RequestHandler = async (req, res) => {
+  try {
+    await savePositionForTag(String(req.params.tag), req.body, res);
+  } catch (error) {
+    console.error("Error saving image position:", error);
+    res.status(500).json({ message: "Failed to save image position" });
+  }
+};
+
+export const updateCurrentProfileImagePosition: RequestHandler = async (
+  req,
+  res
+) => {
+  try {
+    const user = await getAuthenticatedUser(req);
+
+    if (!user) {
+      res.status(401).json({ message: "Not authenticated" });
+      return;
+    }
+
+    await savePositionForTag(getProfileImageTag(user._id), req.body, res);
+  } catch (error) {
+    console.error("Error saving profile image position:", error);
+    res.status(500).json({ message: "Failed to save image position" });
+  }
+};
+
+export const deleteGalleryImage: RequestHandler = async (req, res) => {
+  try {
+    const image = await Image.findOne({
+      _id: req.params.id,
+      galleryKey: true,
+    });
+
+    if (!image) {
+      res.status(404).json({ message: "Photo not found" });
+      return;
+    }
+
+    await deleteImageFiles(image);
+    await image.deleteOne();
+    res.status(204).end();
+  } catch (error) {
+    console.error("Error deleting gallery image:", error);
+    res.status(500).json({ message: "Failed to delete photo" });
+  }
+};
+
+// Sends the photo as a file to save, converted to JPEG so it opens anywhere.
+export const downloadGalleryImage: RequestHandler = async (req, res) => {
+  try {
+    const image = await Image.findOne({
+      _id: req.params.id,
+      galleryKey: true,
+    });
+
+    if (!image) {
+      res.status(404).json({ message: "Photo not found" });
+      return;
+    }
+
+    const object = await s3Client.send(
+      new GetObjectCommand({ Bucket: image.bucket, Key: image.s3Key })
+    );
+    const bytes = await object.Body!.transformToByteArray();
+    const jpeg = await sharp(bytes)
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 92 })
+      .toBuffer();
+
+    const name = image.originalName.replace(/\.[^.]+$/, "") || "photo";
+    res.attachment(`${name}.jpg`);
+    res.send(jpeg);
+  } catch (error) {
+    console.error("Error downloading image:", error);
+    res.status(500).json({ message: "Failed to download photo" });
   }
 };

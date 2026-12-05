@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import PhotoPositionControls from "./PhotoPositionControls";
 
 export interface ExecFormValues {
   displayName: string;
@@ -12,6 +13,9 @@ export interface ExecFormValues {
   greenFlag: string;
   redFlag: string;
   emojis: string;
+  imageX: string;
+  imageY: string;
+  imageZoom: string;
 }
 
 export const emptyExecFormValues: ExecFormValues = {
@@ -26,6 +30,9 @@ export const emptyExecFormValues: ExecFormValues = {
   greenFlag: "",
   redFlag: "",
   emojis: "",
+  imageX: "50",
+  imageY: "50",
+  imageZoom: "1",
 };
 
 interface ExecFormModalProps {
@@ -37,6 +44,8 @@ interface ExecFormModalProps {
   onClose: () => void;
   onSubmit: () => void;
   onImageChange: (file: File | null) => void;
+  imageFile?: File | null;
+  imageTag?: string;
   isSubmitting?: boolean;
 }
 
@@ -75,6 +84,8 @@ export default function ExecFormModal({
   values,
   onChange,
   onImageChange,
+  imageFile,
+  imageTag,
   onClose,
   onSubmit,
   isSubmitting = false,
@@ -103,11 +114,24 @@ export default function ExecFormModal({
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 className="cursor-pointer rounded-lg border-2 border-yellow-dark bg-yellow-light px-3 py-2 text-blue-medium transition-colors hover:border-blue-medium hover:bg-blue-medium hover:text-yellow-light disabled:cursor-not-allowed disabled:opacity-60 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-yellow-dark file:px-3 file:py-1 file:font-bold file:text-blue-medium file:transition-colors hover:file:bg-yellow-light disabled:file:cursor-not-allowed"
                 disabled={isSubmitting}
-                onChange={(event) =>
-                  onImageChange(event.target.files?.[0] ?? null)
-                }
+                onChange={(event) => {
+                  onImageChange(event.target.files?.[0] ?? null);
+                  // A different photo starts centred again.
+                  onChange("imageX", "50");
+                  onChange("imageY", "50");
+                  onChange("imageZoom", "1");
+                }}
               />
             </div>
+            <PhotoPositionControls
+              imageTag={imageTag}
+              imageFile={imageFile}
+              imageX={values.imageX}
+              imageY={values.imageY}
+              imageZoom={values.imageZoom}
+              onChange={onChange}
+              disabled={isSubmitting}
+            />
             <div className="flex flex-col lg:flex-row gap-10">
               {renderTextField("Display Name", "displayName", values, onChange)}
               {renderTextField("Executive Role", "execRole", values, onChange)}

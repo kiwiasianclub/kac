@@ -7,7 +7,27 @@ export const FACULTIES = [
   "Law",
   "Medical and Health Sciences",
   "Science",
+  "Other",
 ];
+
+// Keep these in step with client/src/constants/signup.ts
+const CHOICE_FIELDS = {
+  gender: {
+    label: "Gender",
+    options: ["Male", "Female", "Non-binary", "Other", "Prefer not to say"],
+  },
+  physicalCard: { label: "Physical KAC Card", options: ["Yes", "No"] },
+  signUpMethod: {
+    label: "Sign Up Method",
+    options: [
+      "Clubs Expo / O-Week",
+      "Social Media / Online",
+      "Friend / Word of Mouth",
+      "KAC Event",
+      "Other",
+    ],
+  },
+};
 
 type UserValidationOptions = {
   allowEmail?: boolean;
@@ -21,10 +41,13 @@ type ValidatedUserFields = Partial<{
   email: string;
   faculties: string[];
   firstName: string;
+  gender: string;
+  physicalCard: string;
+  signedUpBy: string;
+  signUpMethod: string;
   lastName: string;
   latestMembershipYear: number | null;
   mobileNumber: string;
-  pronouns: string;
   studentId: string;
   university: string;
   upi: string;
@@ -41,7 +64,8 @@ type ValidationRule = {
 
 const DIGITS_ONLY = /^\d+$/;
 const SAFE_TEXT = /^[A-Za-z0-9 ]+$/;
-const SAFE_PRONOUNS = /^[A-Za-z0-9 /-]+$/;
+// Letters in any language, spaces, hyphens and apostrophes.
+const SAFE_NAME = new RegExp("^[\\p{L}\\p{M} '’-]+$", "u");
 const SAFE_ID = /^[A-Za-z0-9]+$/;
 const SIMPLE_EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
@@ -49,15 +73,15 @@ const STRING_RULES = {
   firstName: {
     label: "First Name",
     maxLength: 60,
-    pattern: SAFE_TEXT,
-    patternMessage: "First Name can only contain letters, numbers, and spaces.",
+    pattern: SAFE_NAME,
+    patternMessage: "First Name can only contain letters, spaces, - and '.",
     required: true,
   },
   lastName: {
     label: "Last Name",
     maxLength: 60,
-    pattern: SAFE_TEXT,
-    patternMessage: "Last Name can only contain letters, numbers, and spaces.",
+    pattern: SAFE_NAME,
+    patternMessage: "Last Name can only contain letters, spaces, - and '.",
     required: true,
   },
   mobileNumber: {
@@ -66,13 +90,6 @@ const STRING_RULES = {
     pattern: DIGITS_ONLY,
     patternMessage: "Phone Number can only contain numbers.",
     required: true,
-  },
-  pronouns: {
-    label: "Pronouns",
-    maxLength: 40,
-    pattern: SAFE_PRONOUNS,
-    patternMessage:
-      "Pronouns can only contain letters, numbers, spaces, /, and -.",
   },
   studentId: {
     label: "Student Number",
@@ -324,11 +341,40 @@ export const validateUserInput = (
 
   validateFaculties(input, values, errors, requireAll);
 
+  // Dropdown answers: all required at sign-up, optional when editing.
+  (Object.keys(CHOICE_FIELDS) as (keyof typeof CHOICE_FIELDS)[]).forEach(
+    (field) => {
+      const { label, options: allowed } = CHOICE_FIELDS[field];
+      const value = input[field];
+
+      if (value === undefined || value === null || value === "") {
+        if (requireAll) errors.push(`${label} is required.`);
+      } else if (typeof value !== "string" || !allowed.includes(value)) {
+        errors.push(`Select a valid ${label}.`);
+      } else {
+        values[field] = value;
+      }
+    }
+  );
+
+  const signedUpBy =
+    typeof input.signedUpBy === "string"
+      ? normalizeWhitespace(input.signedUpBy)
+      : "";
+  if (signedUpBy.length > 100) {
+    errors.push("Signed up by exec is too long.");
+  } else if (signedUpBy) {
+    values.signedUpBy = signedUpBy;
+  } else if (requireAll) {
+    errors.push("Signed up by exec is required.");
+  }
+
   if (options.allowYearOfStudy || options.requireYearOfStudy) {
     validateYear(input, "yearOfStudy", "Year of Study", values, errors, {
       max: 20,
       min: 1,
-      required: options.requireYearOfStudy,
+      // Non-students have no year of study.
+      required: options.requireYearOfStudy && requiresFacultySelection(input),
     });
   }
 

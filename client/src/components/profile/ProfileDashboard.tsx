@@ -4,13 +4,20 @@ import { useEffect, useState } from "react";
 import { fetchCurrentMember, updateCurrentMember } from "../../api/usersApi";
 import { getCurrentDigitalCardLink } from "../../api/digitalCardApi";
 import { getTicketsByUserId } from "../../api/ticketsApi";
-import { FACULTIES } from "../../constants/faculties";
 import {
   filterMemberFieldInput,
-  getMemberInputProps,
   getMemberValidationErrors,
   normalizeMemberProfile,
 } from "../../util/memberValidation";
+import FormDropdown, { type DropdownOption } from "../join/FormDropdown";
+import FormField from "../join/FormField";
+import {
+  FACULTY_OPTIONS,
+  GENDER_OPTIONS,
+  UNIVERSITY_OPTIONS,
+  YEAR_OPTIONS,
+} from "../join/options";
+import "../../style/join.css";
 
 type ProfileDashboardProps = {
   activeSection: ProfileSection;
@@ -23,10 +30,14 @@ type CurrentMember = {
   firstName?: string;
   lastName?: string;
   mobileNumber?: string;
-  pronouns?: string;
+  gender?: string;
   studentId?: string;
   university?: string;
   upi?: string;
+  yearOfStudy?: number;
+  physicalCard?: string;
+  signUpMethod?: string;
+  signedUpBy?: string;
 };
 
 type ProfileForm = {
@@ -36,20 +47,17 @@ type ProfileForm = {
   lastName: string;
   memberSince: string;
   mobileNumber: string;
-  pronouns: string;
+  gender: string;
   studentId: string;
   university: string;
   upi: string;
+  yearOfStudy: string;
+  physicalCard: string;
+  signUpMethod: string;
+  signedUpBy: string;
 };
 
 type ProfileTextField = Exclude<keyof ProfileForm, "faculties">;
-
-type ProfileField = {
-  id: string;
-  label: string;
-  name: ProfileTextField;
-  readOnly?: boolean;
-};
 
 const emptyProfileForm: ProfileForm = {
   email: "",
@@ -58,11 +66,17 @@ const emptyProfileForm: ProfileForm = {
   lastName: "",
   memberSince: "",
   mobileNumber: "",
-  pronouns: "",
+  gender: "",
   studentId: "",
   university: "",
   upi: "",
+  yearOfStudy: "",
+  physicalCard: "",
+  signUpMethod: "",
+  signedUpBy: "",
 };
+
+const UOA = "The University of Auckland";
 
 const formatMemberSince = (createdAt?: string) => {
   if (!createdAt) return "";
@@ -85,43 +99,15 @@ const createProfileForm = (currentUser: CurrentMember): ProfileForm => ({
   lastName: currentUser.lastName ?? "",
   memberSince: formatMemberSince(currentUser.createdAt),
   mobileNumber: currentUser.mobileNumber ?? "",
-  pronouns: currentUser.pronouns ?? "",
+  gender: currentUser.gender ?? "",
   studentId: currentUser.studentId ?? "",
   university: currentUser.university ?? "",
   upi: currentUser.upi ?? "",
+  yearOfStudy: String(currentUser.yearOfStudy ?? ""),
+  physicalCard: currentUser.physicalCard ?? "",
+  signUpMethod: currentUser.signUpMethod ?? "",
+  signedUpBy: currentUser.signedUpBy ?? "",
 });
-
-const profileFields: ProfileField[] = [
-  {
-    id: "first-name",
-    label: "First Name",
-    name: "firstName",
-  },
-  {
-    id: "university",
-    label: "University",
-    name: "university",
-  },
-  { id: "last-name", label: "Last Name", name: "lastName" },
-  { id: "upi", label: "Student Username / UPI", name: "upi" },
-  {
-    id: "email",
-    label: "Email Address",
-    name: "email",
-    readOnly: true,
-  },
-  {
-    id: "student-number",
-    label: "Student Number",
-    name: "studentId",
-  },
-  {
-    id: "phone",
-    label: "Phone Number",
-    name: "mobileNumber",
-  },
-  { id: "pronouns", label: "Pronouns", name: "pronouns" },
-];
 
 const getErrorMessage = (error: unknown) => {
   if (typeof error === "string") return error;
@@ -233,13 +219,8 @@ export default function ProfileDashboard({
     setSuccessMessage(null);
   };
 
-  const toggleFaculty = (faculty: string) => {
-    setForm((current) => ({
-      ...current,
-      faculties: current.faculties.includes(faculty)
-        ? current.faculties.filter((item) => item !== faculty)
-        : [...current.faculties, faculty],
-    }));
+  const setFaculty = (faculty: string) => {
+    setForm((current) => ({ ...current, faculties: [faculty] }));
     setError(null);
     setSuccessMessage(null);
   };
@@ -252,8 +233,28 @@ export default function ProfileDashboard({
       return;
     }
 
-    const normalizedForm = normalizeMemberProfile(form);
+    const isStudent = form.university !== "None";
+    const normalizedForm = normalizeMemberProfile({
+      ...form,
+      faculties: isStudent ? form.faculties : [],
+      studentId: form.university === UOA ? form.studentId : "",
+      upi: form.university === UOA ? form.upi : "",
+    });
     const validationErrors = getMemberValidationErrors(normalizedForm);
+
+    // The same checks the join page makes.
+    if (!form.gender) validationErrors.push("Select your gender.");
+    if (isStudent && !form.yearOfStudy) {
+      validationErrors.push("Select your year of study.");
+    }
+    if (form.university === UOA) {
+      if (!/^[0-9]{7,9}$/.test(form.studentId)) {
+        validationErrors.push("Your student ID is 7 to 9 digits.");
+      }
+      if (!/^[a-z]{3,4}[0-9]{3}$/i.test(form.upi)) {
+        validationErrors.push("A UPI looks like abcd123.");
+      }
+    }
 
     if (validationErrors.length > 0) {
       setError(validationErrors.join(" "));
@@ -270,10 +271,11 @@ export default function ProfileDashboard({
         firstName: normalizedForm.firstName,
         lastName: normalizedForm.lastName,
         mobileNumber: normalizedForm.mobileNumber,
-        pronouns: normalizedForm.pronouns,
+        gender: normalizedForm.gender,
         studentId: normalizedForm.studentId,
         university: normalizedForm.university,
         upi: normalizedForm.upi,
+        ...(isStudent ? { yearOfStudy: Number(form.yearOfStudy) } : {}),
       });
 
       setCurrentUser(updatedMember);
@@ -286,106 +288,199 @@ export default function ProfileDashboard({
     }
   };
 
+  const textInput = (
+    name: ProfileTextField,
+    props: React.InputHTMLAttributes<HTMLInputElement> = {}
+  ) => (
+    <input
+      className="join-control"
+      id={`join-${name}`}
+      name={name}
+      value={form[name]}
+      onChange={(event) => updateField(name, event.target.value)}
+      readOnly={isSaving}
+      {...props}
+    />
+  );
+
+  const answer = (name: ProfileTextField) =>
+    textInput(name, { readOnly: true, value: form[name] || "—" });
+
+  const dropdown = (
+    name: "gender" | "university" | "yearOfStudy",
+    placeholder: string,
+    options: DropdownOption[]
+  ) => (
+    <FormDropdown
+      id={`join-${name}`}
+      labelledBy={`join-${name}-label`}
+      value={form[name]}
+      options={options}
+      placeholder={placeholder}
+      onChange={(value) => updateField(name, value)}
+    />
+  );
+
   return (
     <main className="min-w-0">
       {activeSection === "profile" && (
-        <section className="rounded-[1.35rem] bg-white px-8 py-10 shadow-[6px_6px_0_var(--color-yellow-medium)] sm:px-12 lg:min-h-[36.5rem]">
+        <section data-c="profile-card" className="rounded-[1.35rem] bg-white px-5 py-8 shadow-[6px_6px_0_var(--color-yellow-medium)] sm:px-12 sm:py-10 lg:min-h-[36.5rem]">
           <h2 className="mb-9 mt-0 font-sans text-2xl font-bold text-blue-medium">
             My Details
           </h2>
 
-          <form onSubmit={handleSubmit}>
-            <div className="grid gap-x-12 gap-y-5 md:grid-cols-2">
-              {profileFields.map((detail) => (
-                <label
-                  key={detail.id}
-                  className="flex flex-col gap-1 font-alan-sans text-[0.94rem] font-semibold text-grey-medium"
-                  htmlFor={detail.id}
+          <form
+            className="join-form font-alan-sans text-blue-medium"
+            onSubmit={handleSubmit}
+            noValidate
+          >
+            <section>
+              <h3 className="join-heading">Personal Information</h3>
+              <div className="join-grid">
+                <FormField name="firstName" label="First Name" required={false}>
+                  {textInput("firstName", { autoComplete: "given-name" })}
+                </FormField>
+                <FormField name="lastName" label="Last Name" required={false}>
+                  {textInput("lastName", { autoComplete: "family-name" })}
+                </FormField>
+                <FormField
+                  name="mobileNumber"
+                  label="Phone Number"
+                  required={false}
                 >
-                  {detail.label}
-                  <input
-                    {...getMemberInputProps(detail.name)}
-                    className={`w-full border-0 border-b-2 border-yellow-dark bg-transparent px-0 pb-1 font-alan-sans text-base font-semibold text-blue-medium outline-none ${
-                      detail.readOnly
-                        ? "cursor-not-allowed text-grey-medium"
-                        : "focus:border-blue-medium"
-                    }`}
-                    id={detail.id}
-                    onChange={(event) =>
-                      updateField(detail.name, event.target.value)
-                    }
-                    readOnly={detail.readOnly || isSaving}
-                    value={form[detail.name]}
-                  />
-                </label>
-              ))}
-              <div className="flex flex-col gap-2 font-alan-sans text-[0.94rem] font-semibold text-grey-medium md:col-span-2">
-                <span>Faculties</span>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {FACULTIES.map((faculty) => (
-                    <label
-                      className="flex items-center gap-3 rounded-md border border-yellow-dark/70 bg-transparent px-3 py-2 text-base font-semibold text-blue-medium transition hover:border-blue-medium"
-                      key={faculty}
-                    >
-                      <input
-                        checked={form.faculties.includes(faculty)}
-                        className="h-4 w-4 accent-blue-medium"
-                        disabled={isSaving}
-                        onChange={() => toggleFaculty(faculty)}
-                        type="checkbox"
-                      />
-                      {faculty}
-                    </label>
-                  ))}
-                </div>
+                  {textInput("mobileNumber", {
+                    type: "tel",
+                    inputMode: "numeric",
+                    autoComplete: "tel",
+                  })}
+                </FormField>
+                <FormField name="email" label="Email" required={false}>
+                  {textInput("email", { readOnly: true })}
+                </FormField>
+                <FormField name="gender" label="Gender" required={false}>
+                  {dropdown("gender", "Select your gender", GENDER_OPTIONS)}
+                </FormField>
               </div>
+            </section>
 
-              <label
-                className="flex flex-col gap-1 font-alan-sans text-[0.94rem] font-semibold text-grey-medium md:col-span-2"
-                htmlFor="member-since"
-              >
-                Member Since
-                <input
-                  {...getMemberInputProps("memberSince")}
-                  className="w-full cursor-not-allowed border-0 border-b-2 border-yellow-dark bg-transparent px-0 pb-1 font-alan-sans text-base font-semibold text-grey-medium outline-none"
-                  id="member-since"
-                  readOnly
-                  value={form.memberSince}
-                />
-              </label>
-
-              {digitalCardLink ? (
-                <label
-                  className="flex flex-col gap-1 font-alan-sans text-[0.94rem] font-semibold text-grey-medium md:col-span-2"
-                  htmlFor="digital-card-link"
+            <section>
+              <h3 className="join-heading">University Information</h3>
+              <div className="join-grid">
+                <FormField
+                  name="university"
+                  label="University"
+                  required={false}
+                  full
                 >
-                  Digital Membership Card
-                  <a
-                    className="button w-fit!"
-                    href={digitalCardLink}
-                    id="digital-card-link"
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
-                    Add to Wallet
-                  </a>
-                </label>
-              ) : null}
-            </div>
+                  {dropdown(
+                    "university",
+                    "Select your university",
+                    UNIVERSITY_OPTIONS
+                  )}
+                </FormField>
+                {form.university === UOA && (
+                  <>
+                    <FormField
+                      name="studentId"
+                      label="Student ID Number"
+                      required={false}
+                    >
+                      {textInput("studentId", { inputMode: "numeric" })}
+                    </FormField>
+                    <FormField name="upi" label="UPI" required={false}>
+                      {textInput("upi", { autoCapitalize: "none" })}
+                    </FormField>
+                  </>
+                )}
+                {form.university !== "None" && (
+                  <>
+                    <FormField name="faculty" label="Faculty" required={false}>
+                      <FormDropdown
+                        id="join-faculty"
+                        labelledBy="join-faculty-label"
+                        value={form.faculties[0] ?? ""}
+                        options={FACULTY_OPTIONS}
+                        placeholder="Select your faculty"
+                        onChange={setFaculty}
+                      />
+                    </FormField>
+                    <FormField
+                      name="yearOfStudy"
+                      label="Year of Study"
+                      required={false}
+                    >
+                      {dropdown(
+                        "yearOfStudy",
+                        "Select your year",
+                        YEAR_OPTIONS
+                      )}
+                    </FormField>
+                  </>
+                )}
+              </div>
+            </section>
+
+            <section>
+              <h3 className="join-heading">Membership</h3>
+              <div className="join-grid">
+                <FormField
+                  name="physicalCard"
+                  label="Do you have a physical KAC card?"
+                  required={false}
+                  full
+                >
+                  {answer("physicalCard")}
+                </FormField>
+                <FormField
+                  name="signUpMethod"
+                  label="How did you sign up?"
+                  required={false}
+                >
+                  {answer("signUpMethod")}
+                </FormField>
+                <FormField
+                  name="signedUpBy"
+                  label="Signed up by exec"
+                  required={false}
+                >
+                  {answer("signedUpBy")}
+                </FormField>
+                <FormField
+                  name="memberSince"
+                  label="Member Since"
+                  required={false}
+                >
+                  {textInput("memberSince", { readOnly: true })}
+                </FormField>
+                {digitalCardLink ? (
+                  <div className="join-field">
+                    <span className="join-label">Digital Membership Card</span>
+                    <a
+                      className="button w-fit!"
+                      href={digitalCardLink}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      Add to Wallet
+                    </a>
+                  </div>
+                ) : null}
+              </div>
+            </section>
 
             {error ? (
-              <p className="!mb-0 mt-6 !text-sm font-semibold text-red-700">
+              <p className="!m-0 !text-sm font-semibold text-red-700">
                 {error}
               </p>
             ) : null}
 
             {successMessage ? (
-              <p className="!mb-0 mt-6 !text-sm font-semibold text-blue-medium">
+              <p className="!m-0 !text-sm font-semibold text-blue-medium">
                 {successMessage}
               </p>
             ) : null}
 
-            <div className="mt-12 flex justify-center">
+            <div className="flex justify-center">
               <button
                 className="button"
                 disabled={isSaving || !currentUser}
@@ -429,7 +524,7 @@ export default function ProfileDashboard({
           );
 
           return (
-            <section className="rounded-[1.35rem] bg-white px-8 py-10 shadow-[6px_6px_0_var(--color-yellow-medium)] sm:px-12 lg:min-h-[31rem]">
+            <section data-c="profile-card" className="rounded-[1.35rem] bg-white px-8 py-10 shadow-[6px_6px_0_var(--color-yellow-medium)] sm:px-12 lg:min-h-[31rem]">
               <h2 className="mb-9 mt-0 font-sans text-2xl font-bold text-blue-medium">
                 Events I have attended
               </h2>

@@ -44,6 +44,13 @@ function getCachedImage<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
   return promise;
 }
 
+// What is already known about a photo, so revisited pages skip the spinner.
+export function peekImageByTag<T>(tag: string): T | null {
+  const cached = imageCache.get(`image:tag:${tag}`);
+  if (!cached || cached.expiresAt <= Date.now()) return null;
+  return (cached.data as T | undefined) ?? null;
+}
+
 export function invalidateImageByTag(tag: string) {
   imageCache.delete(`image:tag:${tag}`);
 }
@@ -89,4 +96,35 @@ export function postCurrentProfileImage(file: File) {
 
   const res = api.post("/images/profile/me", formData);
   return res.then((response) => response.data);
+}
+
+export function saveImagePosition(tag: string, position: object) {
+  const res = api.patch(
+    `/images/tag/${encodeURIComponent(tag)}/position`,
+    position
+  );
+  return res.then((response) => {
+    invalidateImageByTag(tag);
+    return response.data;
+  });
+}
+
+export function saveCurrentProfileImagePosition(position: object) {
+  const res = api.patch("/images/profile/me/position", position);
+  return res.then((response) => response.data);
+}
+
+export function postGalleryImage(file: File, tag: string, year: number) {
+  const formData = new FormData();
+  formData.append("image", file);
+  formData.append("tag", tag);
+  formData.append("galleryKey", "true");
+  formData.append("galleryYear", String(year));
+
+  const res = api.post("/images", formData);
+  return res.then((response) => response.data);
+}
+
+export function deleteGalleryImage(id: string) {
+  return api.delete(`/images/${id}`);
 }

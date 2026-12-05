@@ -9,6 +9,62 @@ import { getDigitalCardLink } from "../util/digitalCard";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
+const validateSignup = (body: Record<string, unknown>) =>
+  validateUserInput(body, { requireAll: true, requireYearOfStudy: true });
+
+const FIELD_NAMES: Record<string, string> = {
+  email: "email address",
+  googleUid: "Google account",
+  studentId: "student ID",
+  upi: "UPI",
+};
+
+const duplicateMessage = (field: string) =>
+  `An account with this ${FIELD_NAMES[field] ?? field} already exists.`;
+
+// Called by the join page before the card is charged, so that nobody pays and
+// then finds their details are rejected.
+export const checkSignup = async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ message: "Not authenticated" });
+    return;
+  }
+
+  const profile = req.user as any;
+  const validation = validateSignup(req.body);
+
+  if (validation.errors.length > 0) {
+    res.status(400).json({ message: validation.errors.join(" ") });
+    return;
+  }
+
+  try {
+    const unique: Record<string, string | undefined> = {
+      googleUid: profile.id,
+      email: profile.emails?.[0]?.value,
+      studentId: validation.values.studentId || undefined,
+      upi: validation.values.upi || undefined,
+    };
+
+    for (const [field, value] of Object.entries(unique)) {
+      if (value && (await User.exists({ [field]: value }))) {
+        res.status(409).json({
+          message:
+            field === "googleUid"
+              ? "Account already exists for this Google user"
+              : duplicateMessage(field),
+        });
+        return;
+      }
+    }
+
+    res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error("Error checking sign-up details:", err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
 export const createUser = async (req: Request, res: Response) => {
   // Must be signed in via Google to create an account
   if (!req.isAuthenticated()) {
@@ -38,10 +94,7 @@ export const createUser = async (req: Request, res: Response) => {
 
   const { paymentIntentId } = req.body;
 
-  const validation = validateUserInput(req.body, {
-    requireAll: true,
-    requireYearOfStudy: true,
-  });
+  const validation = validateSignup(req.body);
 
   if (!paymentIntentId || typeof paymentIntentId !== "string") {
     validation.errors.push("Payment details are required.");
@@ -140,7 +193,10 @@ export const createUser = async (req: Request, res: Response) => {
       firstName: validation.values.firstName!,
       lastName: validation.values.lastName!,
       mobileNumber: validation.values.mobileNumber!,
-      pronouns: validation.values.pronouns,
+      gender: validation.values.gender,
+      physicalCard: validation.values.physicalCard,
+      signUpMethod: validation.values.signUpMethod,
+      signedUpBy: validation.values.signedUpBy,
       university: validation.values.university!,
       studentId: validation.values.studentId!,
       upi: validation.values.upi!,
@@ -172,9 +228,7 @@ export const createUser = async (req: Request, res: Response) => {
     // Handle duplicate key violations for fields that must be unique, such as email or googleUid
     if (err.code === 11000) {
       const duplicateField = Object.keys(err.keyPattern || {})[0];
-      res.status(409).json({
-        message: `An account with this ${duplicateField} already exists`,
-      });
+      res.status(409).json({ message: duplicateMessage(duplicateField) });
       return;
     }
     console.error("Error creating user:", err);
@@ -274,7 +328,7 @@ const getAuthenticatedUser = async (req: Request) => {
 };
 
 export const updateCurrentUser = async (req: Request, res: Response) => {
-  const validation = validateUserInput(req.body);
+  const validation = validateUserInput(req.body, { allowYearOfStudy: true });
 
   if (validation.errors.length > 0) {
     res.status(400).json({ message: validation.errors.join(" ") });
@@ -289,9 +343,30 @@ export const updateCurrentUser = async (req: Request, res: Response) => {
       return;
     }
 
+    // Remove details that no longer apply after a change of university.
+    const updates: Record<string, unknown> = { ...validation.values };
+    const removed: Record<string, 1> = {};
+    const { university } = validation.values;
+    const drop = (field: string) => {
+      delete updates[field];
+      removed[field] = 1;
+    };
+
+    if (university && university !== "The University of Auckland") {
+      drop("studentId");
+      drop("upi");
+    }
+    if (university === "None") {
+      drop("yearOfStudy");
+      updates.faculties = [];
+    }
+
     const user = await User.findByIdAndUpdate(
       currentUser._id,
-      validation.values,
+      {
+        $set: updates,
+        ...(Object.keys(removed).length ? { $unset: removed } : {}),
+      },
       {
         new: true,
         runValidators: true,

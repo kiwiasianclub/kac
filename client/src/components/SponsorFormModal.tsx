@@ -1,4 +1,6 @@
 import { useEffect, type MouseEvent } from "react";
+import PhotoPositionControls from "./executive/PhotoPositionControls";
+import type { PositionValues } from "../util/photoPosition";
 
 export interface SponsorFormValues {
   name: string;
@@ -21,6 +23,10 @@ interface SponsorFormModalProps {
   onClose: () => void;
   onSubmit: () => void;
   onImageChange: (file: File | null) => void;
+  imageFile?: File | null;
+  imageSrc?: string | null;
+  position: PositionValues;
+  onPositionChange: (field: keyof PositionValues, value: string) => void;
   isSubmitting?: boolean;
 }
 
@@ -59,6 +65,10 @@ export default function SponsorFormModal({
   values,
   onChange,
   onImageChange,
+  imageFile,
+  imageSrc,
+  position,
+  onPositionChange,
   onClose,
   onSubmit,
   isSubmitting = false,
@@ -108,8 +118,28 @@ export default function SponsorFormModal({
                 }
               />
             </div>
+            {(imageFile || imageSrc) && (
+              <PhotoPositionControls
+                src={imageSrc ?? null}
+                imageFile={imageFile}
+                frame={{ aspect: 1, fit: "contain" }}
+                {...position}
+                onChange={onPositionChange}
+                disabled={isSubmitting}
+              />
+            )}
             {renderTextField("Sponsor Name", "name", values, onChange)}
-            {renderTextField("Description", "description", values, onChange)}
+            <div className="flex flex-col gap-1 w-full">
+              <h3 className="text-lg font-bold">Description</h3>
+              {/* A text area, so an offer and address can be separate lines */}
+              <textarea
+                id="description"
+                rows={3}
+                value={values.description}
+                onChange={(e) => onChange("description", e.target.value)}
+                className={inputClassName}
+              />
+            </div>
 
             <div className="flex flex-col gap-1 w-full">
               <h3 className="text-lg font-bold">Category</h3>

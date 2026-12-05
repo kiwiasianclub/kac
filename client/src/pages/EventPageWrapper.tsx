@@ -166,6 +166,13 @@ const EventPageWrapper = () => {
         <PastEventDetail
           event={event}
           gallery={galleryImages}
+          onGalleryChanged={async () => {
+            const images = await getGalleryImages(
+              event.title,
+              eventDateTime.getFullYear()
+            );
+            setGalleryImages(Array.isArray(images) ? images : []);
+          }}
           adminActions={adminActions}
         />
       )}

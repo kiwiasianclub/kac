@@ -14,7 +14,14 @@ const imageSchema = new Schema(
     bucket: { type: String, required: true },
     uploadedAt: { type: Date, default: Date.now },
     tag: { type: String, default: null }, // e.g. "hero", event title
+    imageX: { type: Number }, // unset until someone adjusts the photo
+    imageY: { type: Number },
+    imageZoom: { type: Number },
     galleryKey: { type: Boolean, default: false, index: true },
+    galleryYear: { type: Number }, // the year of the event it belongs to
+    smallKey: { type: String }, // smaller copies, so pages load quickly
+    displayKey: { type: String },
+    copiesMade: { type: Boolean },
   },
   { versionKey: false }
 );

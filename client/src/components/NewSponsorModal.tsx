@@ -3,7 +3,8 @@ import { Plus } from "lucide-react";
 
 import { useAuth } from "../auth/useAuth";
 import { createSponsor, deleteSponsor } from "../api/sponsorsApi";
-import { postImage } from "../api/imageApi";
+import { postImage, saveImagePosition } from "../api/imageApi";
+import { defaultPositionValues } from "../util/photoPosition";
 import { sponsorPageKey } from "../util/sponsors";
 import SponsorFormModal, {
   emptySponsorFormValues,
@@ -20,6 +21,7 @@ export default function NewSponsorModal({ onCreated }: Readonly<ModalProps>) {
   const [form, setForm] = useState<SponsorFormValues>(emptySponsorFormValues);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [position, setPosition] = useState(defaultPositionValues);
 
   const closeModal = (): void => {
     if (isSubmitting) return;
@@ -45,6 +47,7 @@ export default function NewSponsorModal({ onCreated }: Readonly<ModalProps>) {
       if (imageFile) {
         try {
           await postImage(imageFile, sponsorPageKey(created.name));
+          await saveImagePosition(sponsorPageKey(created.name), position);
         } catch (uploadError) {
           const createdId = created._id ?? created.id;
 
@@ -92,7 +95,15 @@ export default function NewSponsorModal({ onCreated }: Readonly<ModalProps>) {
         onChange={updateForm}
         onClose={closeModal}
         onSubmit={handleSubmit}
-        onImageChange={setImageFile}
+        onImageChange={(file) => {
+          setImageFile(file);
+          setPosition(defaultPositionValues);
+        }}
+        imageFile={imageFile}
+        position={position}
+        onPositionChange={(field, value) =>
+          setPosition((current) => ({ ...current, [field]: value }))
+        }
         isSubmitting={isSubmitting}
       />
     </div>

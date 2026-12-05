@@ -10,6 +10,7 @@ import ExecFormModal, {
   type ExecFormValues,
 } from "./ExecFormModal";
 import { postImage } from "../../api/imageApi";
+import { readPhotoPosition } from "../../util/photoPosition";
 
 interface Executive {
   id: string;
@@ -27,6 +28,9 @@ interface Executive {
   greenFlag: string;
   redFlag: string;
   emojis: string;
+  imageX?: number;
+  imageY?: number;
+  imageZoom?: number;
 }
 
 interface ModalProps {
@@ -48,6 +52,7 @@ export default function Modal({
   useEffect(() => {
     if (!exec) return;
     setImageFile(null);
+    const position = readPhotoPosition(exec);
     setForm({
       displayName: exec.displayName ?? "",
       execRole: exec.execRole ?? "",
@@ -60,6 +65,9 @@ export default function Modal({
       greenFlag: exec.greenFlag ?? "",
       redFlag: exec.redFlag ?? "",
       emojis: exec.emojis ?? "",
+      imageX: String(position.x),
+      imageY: String(position.y),
+      imageZoom: String(position.zoom),
     });
   }, [exec]);
 
@@ -115,6 +123,8 @@ export default function Modal({
       onClose={handleClose}
       onSubmit={handleSubmit}
       onImageChange={setImageFile}
+      imageFile={imageFile}
+      imageTag={exec.imageURL}
       isSubmitting={isSubmitting}
     />
   );

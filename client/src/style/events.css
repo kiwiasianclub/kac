@@ -279,7 +279,7 @@
 }
 
 .events-past-image::before {
-  background: var(--color-yellow-dark);
+  background: var(--past-card-bg, var(--color-yellow-dark));
   border-top-right-radius: var(--events-past-curve-radius);
   border-top-left-radius: 0.5rem;
   bottom: 0;
@@ -292,7 +292,7 @@
   background: radial-gradient(
     circle at 100% 0%,
     transparent var(--events-past-curve-radius),
-    var(--color-yellow-dark) calc(var(--events-past-curve-radius) + 0.5px)
+    var(--past-card-bg, var(--color-yellow-dark)) calc(var(--events-past-curve-radius) + 0.5px)
   );
   bottom: 0;
   height: var(--events-past-curve-radius);

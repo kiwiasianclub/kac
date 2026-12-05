@@ -14,6 +14,7 @@ export interface Event {
   title: string;
   description: string;
   datetime: string;
+  location?: string;
   capacity?: number;
   price?: number;
   releaseDatetime?: string;

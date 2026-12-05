@@ -1,11 +1,5 @@
-import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   CircleUserRound,
@@ -21,12 +15,16 @@ import { getCurrentProfileImage } from "../api/imageApi.ts";
 import { useAuth } from "../auth/useAuth.ts";
 import { ImageBlock } from "../components/image_block/ImageBlock.tsx";
 import MobileMenu from "../components/navigation/MobileMenu.tsx";
+import { NavSlider } from "../components/navigation/NavSlider.tsx";
 
 import "../style/common.css";
+import {
+  imagePositionStyle,
+  type PhotoPosition,
+} from "../util/photoPosition.ts";
 
 const tabs = ["Home", "About", "Events", "Sponsors", "Contact", "Faq"];
 const profileImageUpdatedEvent = "profile-image-updated";
-const pillTransition = { type: "spring", bounce: 0, duration: 0.4 } as const;
 
 // "Home" lives at "/" rather than "/home".
 const routeForTab = (tab: string) => {
@@ -39,21 +37,13 @@ const Header = () => {
   const { user, hasAccount, loading, logout, role } = useAuth();
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
+  const [photoPosition, setPhotoPosition] = useState<PhotoPosition>({});
   const [failedProfileImageUrls, setFailedProfileImageUrls] = useState<
     Set<string>
   >(() => new Set());
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(location.pathname);
-  const navRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<(HTMLAnchorElement | null)[]>([]);
-  const pillX = useMotionValue(0);
-  const pillWidth = useMotionValue(0);
-  const isPillPlaced = useRef(false);
-  const activeTabIndex = tabs.findIndex(
-    (tab) => routeForTab(tab) === location.pathname
-  );
-
   // Navigating away (including via browser back/forward) closes the drawer.
   if (menuPath !== location.pathname) {
     setMenuPath(location.pathname);
@@ -96,7 +86,8 @@ const Header = () => {
 
     try {
       const image = await getCurrentProfileImage();
-      setProfileImageUrl(image.signedUrl ?? null);
+      setProfileImageUrl(image.smallUrl ?? image.signedUrl ?? null);
+      setPhotoPosition(image);
     } catch (error) {
       console.error("Failed to load navbar profile image:", error);
       setProfileImageUrl(null);
@@ -128,47 +119,6 @@ const Header = () => {
   useEffect(() => {
     setFailedProfileImageUrls(new Set());
   }, [user?.id]);
-
-  // The nav pill is one persistent element positioned from the active link's
-  // offsetLeft/offsetWidth. Those are relative to the nav, so scroll position
-  // (which a sticky header's page offset depends on) never affects it. It
-  // slides only when the active link changes, and snaps into place on first
-  // paint, when re-appearing after a non-tab page, or on resize.
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    const activeTab = tabRefs.current[activeTabIndex];
-    if (!nav || !activeTab) {
-      isPillPlaced.current = false;
-      return;
-    }
-
-    let target = { left: -1, width: -1 };
-    const place = (shouldAnimate: boolean) => {
-      const left = activeTab.offsetLeft;
-      const width = activeTab.offsetWidth;
-      if (left === target.left && width === target.width) return;
-      target = { left, width };
-
-      if (shouldAnimate) {
-        animate(pillX, left, pillTransition);
-        animate(pillWidth, width, pillTransition);
-      } else {
-        pillX.jump(left);
-        pillWidth.jump(width);
-      }
-    };
-
-    place(isPillPlaced.current);
-    isPillPlaced.current = true;
-
-    const observer = new ResizeObserver(() => place(false));
-    observer.observe(nav);
-    for (const tab of tabRefs.current) {
-      if (tab) observer.observe(tab);
-    }
-
-    return () => observer.disconnect();
-  }, [activeTabIndex, pillX, pillWidth]);
 
   useEffect(() => {
     if (!isProfileMenuOpen) return;
@@ -209,12 +159,19 @@ const Header = () => {
               to="/profile"
             >
               {navbarProfileImage ? (
-                <img
-                  className="header-profile-avatar"
-                  src={navbarProfileImage}
-                  alt="profile"
-                  onError={handleProfileImageError}
-                />
+                <span className="header-profile-avatar block overflow-hidden">
+                  <img
+                    className="h-full w-full object-cover"
+                    src={navbarProfileImage}
+                    alt="profile"
+                    style={
+                      navbarProfileImage === profileImageUrl
+                        ? imagePositionStyle(photoPosition)
+                        : undefined
+                    }
+                    onError={handleProfileImageError}
+                  />
+                </span>
               ) : (
                 <span className="header-profile-avatar header-profile-avatar-fallback">
                   {user.displayName?.charAt(0).toUpperCase() ?? "K"}
@@ -246,7 +203,10 @@ const Header = () => {
               editable={true}
             />
           </div>
-          <div className="flex-col font-sans! uppercase font-bold whitespace-nowrap m-0">
+          <div
+            data-c="club-name"
+            className="flex-col font-sans! uppercase font-bold whitespace-nowrap m-0"
+          >
             <p className="text-base! leading-none!">Kiwi</p>
             <p className="text-base! leading-none!">Asian</p>
             <p className="text-base! leading-none!">Club</p>
@@ -254,32 +214,11 @@ const Header = () => {
         </div>
       </div>
 
-      <div
-        className="hidden lg:flex flex-1 justify-center gap-1 xl:gap-2 w-fit rounded-full bg-yellow-medium relative"
-        ref={navRef}
-      >
-        {activeTabIndex !== -1 && (
-          <motion.span
-            aria-hidden="true"
-            className="absolute inset-y-0 left-0 z-0 rounded-full bg-yellow-dark"
-            style={{ x: pillX, width: pillWidth }}
-          />
-        )}
-        {tabs.map((tab, index) => (
-          <Link
-            key={tab}
-            ref={(element) => {
-              tabRefs.current[index] = element;
-            }}
-            to={routeForTab(tab)}
-            className="px-4 xl:px-8 py-2 xl:py-3 rounded-full relative text-decoration-none col-blue-medium w-0.8"
-          >
-            <span className="relative z-10 uppercase text-base xl:text-xl">
-              {tab}
-            </span>
-          </Link>
-        ))}
-      </div>
+      <NavSlider
+        tabs={tabs}
+        routeFor={routeForTab}
+        currentPath={location.pathname}
+      />
 
       <div className="hidden lg:flex flex-1 pr-2 justify-end">
         {!loading &&
@@ -293,12 +232,19 @@ const Header = () => {
                 type="button"
               >
                 {navbarProfileImage ? (
-                  <img
-                    className="header-profile-avatar"
-                    src={navbarProfileImage}
-                    alt="profile"
-                    onError={handleProfileImageError}
-                  />
+                  <span className="header-profile-avatar block overflow-hidden">
+                    <img
+                      className="h-full w-full object-cover"
+                      src={navbarProfileImage}
+                      alt="profile"
+                      style={
+                        navbarProfileImage === profileImageUrl
+                          ? imagePositionStyle(photoPosition)
+                          : undefined
+                      }
+                      onError={handleProfileImageError}
+                    />
+                  </span>
                 ) : (
                   <span className="header-profile-avatar header-profile-avatar-fallback">
                     {user.displayName?.charAt(0).toUpperCase() ?? "K"}
@@ -390,6 +336,7 @@ const Header = () => {
           ) : (
             <a
               href="/api/auth/google"
+              data-c="header-join"
               className="text-decoration-none text-xl text--blue-medium uppercase rounded-full bg-yellow-dark hover:bg-blue-medium hover:text-yellow-light duration-0.3 transition px-8! py-2!"
             >
               Join KAC!

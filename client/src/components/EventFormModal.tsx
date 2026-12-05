@@ -16,6 +16,7 @@ const emptyForm = {
   title: "",
   description: "",
   datetime: "",
+  location: "",
   capacity: "",
   price: "0",
   releaseDatetime: "",
@@ -77,6 +78,7 @@ const toFormState = (event?: CreatedEvent | null) =>
         title: event.title ?? "",
         description: event.description ?? "",
         datetime: toDateTimeLocal(event.datetime),
+        location: event.location ?? "",
         capacity: event.capacity != null ? String(event.capacity) : "",
         price: String(event.price ?? 0),
         releaseDatetime: toDateTimeLocal(event.releaseDatetime),
@@ -187,6 +189,7 @@ export default function EventFormModal({
       title,
       description,
       datetime: new Date(form.datetime).toISOString(),
+      location: form.location.trim(),
       price: Number(form.price),
       registrationRequired: form.registrationRequired,
       groupBuddyEnabled: form.groupBuddyEnabled,
@@ -308,6 +311,22 @@ export default function EventFormModal({
                   onChange={handleDescriptionChange}
                   compact
                   ariaLabel="Event description"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="eventLocation" className="text-lg font-bold">
+                  Location
+                </label>
+                <input
+                  id="eventLocation"
+                  type="text"
+                  name="location"
+                  maxLength={200}
+                  placeholder="e.g., Outhwaite Park (optional)"
+                  value={form.location}
+                  onChange={handleChange}
+                  className={inputClass}
                 />
               </div>
 

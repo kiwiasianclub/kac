@@ -13,7 +13,7 @@ const About = () => {
     <div className="about-page mb-40">
       <title>Kiwi Asian Club</title>
       {/** Title **/}
-      <PageTitle title="MEET THE EXECS" />
+      <PageTitle title="MEET OUR TEAM" />
 
       {/** Executive Cards */}
       <section>

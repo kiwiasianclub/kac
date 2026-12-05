@@ -4,6 +4,7 @@ import {
   DollarSign,
   Inbox,
   Link2,
+  Palette,
   UsersRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -23,6 +24,7 @@ export default function AdminSidebar({
     { icon: CalendarDays, label: "Events", value: "events" },
     { icon: DollarSign, label: "Membership Price", value: "pricing" },
     { icon: Link2, label: "Digital Card Link", value: "digital-card" },
+    { icon: Palette, label: "Colours", value: "colours" },
   ];
 
   return (

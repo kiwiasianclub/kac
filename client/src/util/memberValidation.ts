@@ -7,7 +7,7 @@ export const MEMBER_FIELD_LIMITS = {
   latestMembershipYear: 4,
   memberSince: 40,
   mobileNumber: 20,
-  pronouns: 40,
+  gender: 30,
   studentId: 20,
   university: 120,
   upi: 32,
@@ -35,7 +35,7 @@ export type MemberValidationInput = {
   lastName?: string;
   latestMembershipYear?: string | number | null;
   mobileNumber?: string;
-  pronouns?: string;
+  gender?: string;
   studentId?: string;
   university?: string;
   upi?: string;
@@ -49,7 +49,7 @@ export type NormalizedMemberProfile = {
   lastName: string;
   latestMembershipYear: string;
   mobileNumber: string;
-  pronouns: string;
+  gender: string;
   studentId: string;
   university: string;
   upi: string;
@@ -58,7 +58,7 @@ export type NormalizedMemberProfile = {
 
 const DIGITS_ONLY = /^\d+$/;
 const SAFE_TEXT = /^[A-Za-z0-9 ]+$/;
-const SAFE_PRONOUNS = /^[A-Za-z0-9 /-]+$/;
+const SAFE_NAME = /^[\p{L}\p{M} '’-]+$/u;
 const SAFE_ID = /^[A-Za-z0-9]+$/;
 const SIMPLE_EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const NUMERIC_FIELDS = new Set<string>([
@@ -74,7 +74,7 @@ const FIELD_LABELS: Record<string, string> = {
   lastName: "Last Name",
   latestMembershipYear: "Membership Year",
   mobileNumber: "Phone Number",
-  pronouns: "Pronouns",
+  gender: "Gender",
   studentId: "Student Number",
   university: "University",
   upi: "Student Username / UPI",
@@ -109,14 +109,15 @@ export const filterMemberFieldInput = (field: string, value: string) => {
     return limitValue(field, value.replace(/[^A-Za-z0-9]/g, ""));
   }
 
-  if (field === "pronouns") {
+  // Names keep hyphens, apostrophes and accents (Min-ji, O'Brien, Māia).
+  if (field === "firstName" || field === "lastName") {
     return limitValue(
       field,
-      collapseWhitespace(value.replace(/[^A-Za-z0-9 /-]/g, ""))
+      collapseWhitespace(value.replace(/[^\p{L}\p{M} '’-]/gu, ""))
     );
   }
 
-  if (field === "email" || field === "memberSince") {
+  if (field === "email" || field === "memberSince" || field === "gender") {
     return limitValue(field, value);
   }
 
@@ -149,7 +150,7 @@ export const normalizeMemberProfile = (
     input.latestMembershipYear
   ),
   mobileNumber: normalizeTextField("mobileNumber", input.mobileNumber),
-  pronouns: normalizeTextField("pronouns", input.pronouns),
+  gender: normalizeTextField("gender", input.gender),
   studentId: normalizeTextField("studentId", input.studentId),
   university: normalizeTextField("university", input.university),
   upi: normalizeTextField("upi", input.upi),
@@ -190,25 +191,21 @@ export const getMemberValidationErrors = (
     errors.push("Student Number can only contain numbers.");
   }
 
-  const safeTextFields = ["firstName", "lastName", "university"] as const;
-
-  safeTextFields.forEach((field) => {
+  (["firstName", "lastName"] as const).forEach((field) => {
     const value = normalized[field];
-    if (value && !SAFE_TEXT.test(value)) {
+    if (value && !SAFE_NAME.test(value)) {
       errors.push(
-        `${FIELD_LABELS[field]} can only contain letters, numbers, and spaces.`
+        `${FIELD_LABELS[field]} can only contain letters, spaces, - and '.`
       );
     }
   });
 
-  if (normalized.upi && !SAFE_ID.test(normalized.upi)) {
-    errors.push("Student Username / UPI can only contain letters and numbers.");
+  if (normalized.university && !SAFE_TEXT.test(normalized.university)) {
+    errors.push("University can only contain letters, numbers, and spaces.");
   }
 
-  if (normalized.pronouns && !SAFE_PRONOUNS.test(normalized.pronouns)) {
-    errors.push(
-      "Pronouns can only contain letters, numbers, spaces, /, and -."
-    );
+  if (normalized.upi && !SAFE_ID.test(normalized.upi)) {
+    errors.push("Student Username / UPI can only contain letters and numbers.");
   }
 
   if (options.requireYearOfStudy && normalized.yearOfStudy) {

@@ -8,6 +8,10 @@ import { useAuth } from "../../auth/useAuth";
 import { useState } from "react";
 import { ImageBlock } from "../image_block/ImageBlock";
 import execPlaceholder from "../../images/exec-placeholder.png";
+import {
+  photoPositionStyle,
+  type PhotoPosition,
+} from "../../util/photoPosition";
 
 interface ExecProps {
   id: string;
@@ -22,7 +26,7 @@ interface ExecCardProps {
   onEdit: () => void;
 }
 
-const ExecCard: React.FC<ExecProps & ExecCardProps> = ({
+const ExecCard: React.FC<ExecProps & ExecCardProps & PhotoPosition> = ({
   onDelete,
   onOpen,
   onEdit,
@@ -30,6 +34,9 @@ const ExecCard: React.FC<ExecProps & ExecCardProps> = ({
   imageURL,
   displayName,
   execRole,
+  imageX,
+  imageY,
+  imageZoom,
 }) => {
   const { role } = useAuth();
   const [deleting, setDeleting] = useState(false);
@@ -38,8 +45,10 @@ const ExecCard: React.FC<ExecProps & ExecCardProps> = ({
     <div className="executive-card">
       <div className="executive-card__top z-10">
         <div className="executive-card__media image-block">
-          <div onClick={onOpen}>
+          <div className="executive-card__photo" onClick={onOpen}>
             <ImageBlock
+              className="exec-photo"
+              style={photoPositionStyle({ imageX, imageY, imageZoom })}
               pageKey={imageURL}
               alt={displayName}
               editable={false}

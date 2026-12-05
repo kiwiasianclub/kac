@@ -8,9 +8,11 @@ import {
   DollarSign,
   Inbox,
   Link2,
+  Palette,
   UserRoundCheck,
 } from "lucide-react";
 import EventSignupsSection from "./EventSignupsSection.tsx";
+import ColoursSection from "./ColoursSection.tsx";
 
 type AdminDashboardProps = {
   activeSection: AdminSection;
@@ -52,6 +54,13 @@ export default function AdminDashboard({ activeSection }: AdminDashboardProps) {
       icon: Link2,
       label: "Digital Card",
       title: "Digital Card Link",
+    },
+    colours: {
+      description:
+        "Pick the colour of each part of the site. Try changes in the preview, then save.",
+      icon: Palette,
+      label: "Colours",
+      title: "Site Colours",
     },
   };
 
@@ -103,6 +112,8 @@ export default function AdminDashboard({ activeSection }: AdminDashboardProps) {
       {activeSection === "pricing" && <MembershipPriceSection />}
 
       {activeSection === "digital-card" && <DigitalCardLinkSection />}
+
+      {activeSection === "colours" && <ColoursSection />}
     </main>
   );
 }

@@ -41,6 +41,7 @@ export const updateEvent: RequestHandler = async (req, res, _next) => {
       "title",
       "description",
       "datetime",
+      "location",
       "price",
       "capacity",
       "releaseDatetime",

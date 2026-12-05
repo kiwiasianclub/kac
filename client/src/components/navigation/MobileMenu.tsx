@@ -68,6 +68,7 @@ const MobileMenu = ({
           <motion.div
             animate={{ x: 0 }}
             aria-label="Site menu"
+            data-c="phone-menu"
             className="fixed top-0 right-0 z-50 flex h-dvh w-72 max-w-[80vw] flex-col bg-yellow-dark px-6 py-5 lg:hidden"
             exit={{ x: "100%" }}
             initial={{ x: "100%" }}

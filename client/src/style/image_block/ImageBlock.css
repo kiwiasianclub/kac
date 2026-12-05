@@ -105,3 +105,52 @@
     animation-duration: 2s;
   }
 }
+
+/* Logos stay whole and inside their box, whatever shape the file is. */
+.image-block.logo-fit {
+  display: block;
+  align-self: stretch;
+  width: 100%;
+  min-height: 0;
+}
+
+.image-block.logo-fit img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Home page: the dragon behind Recent Events fits whatever height it is given. */
+.image-block.events-watermark {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+.image-block.events-watermark img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Every event slide is the same shape, so the section height stays predictable.
+   The wrapper fills the card, so a small photo is stretched up to match. */
+.image-block.event-slide {
+  display: block;
+  width: 100%;
+}
+
+/* Keeps the card its full size while there is no photo to hold it open. */
+.image-block.event-slide .image-block__loading--standalone {
+  aspect-ratio: 3 / 2;
+  height: auto;
+}
+
+.image-block.event-slide img {
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}

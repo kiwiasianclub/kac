@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  checkSignup,
   createUser,
   deleteUser,
   getCurrentDigitalCardLink,
@@ -20,6 +21,7 @@ router.post("/me/renew", renewCurrentUser);
 router.get("/", adminGuard, getUsers);
 router.put("/:id", adminGuard, updateUser);
 router.delete("/:id", adminGuard, deleteUser);
+router.post("/signup/check", checkSignup);
 router.post("/signup", createUser);
 
 export default router;

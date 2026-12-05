@@ -93,7 +93,7 @@ const Contact = () => {
             />
           </div>
 
-          <div className="relative z-10 bg-white rounded-2xl px-10 py-8 shadow-[8px_8px] shadow-yellow-medium lg:px-[clamp(1.5rem,3.5vw,4rem)] lg:py-12 flex-1 w-full grid lg:rounded-4xl lg:z-0">
+          <div data-c="contact-card" className="relative z-10 bg-white rounded-2xl px-10 py-8 shadow-[8px_8px] shadow-yellow-medium lg:px-[clamp(1.5rem,3.5vw,4rem)] lg:py-12 flex-1 w-full grid lg:rounded-4xl lg:z-0">
             <div
               className={`col-start-1 row-start-1 font-alan-sans flex flex-col items-center justify-center gap-8 lg:gap-16 ${
                 status === "sent" ? "" : "invisible pointer-events-none"

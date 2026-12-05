@@ -5,6 +5,7 @@ import { getSponsors } from "../api/sponsorsApi";
 import { useAuth } from "../auth/useAuth";
 import EditSponsorModal from "../components/EditSponsorModal";
 import NewSponsorModal from "../components/NewSponsorModal";
+import ImportOldSponsors from "../components/ImportOldSponsors";
 import "../style/sponsors.css";
 import { ImageBlock } from "../components/image_block/ImageBlock";
 import PageTitle from "../components/PageTitle";
@@ -111,12 +112,8 @@ const Sponsors = () => {
                   <ImageBlock
                     pageKey={pageKey}
                     alt={s.name}
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "contain",
-                      borderRadius: "8px",
-                    }}
+                    className="logo-fit"
+                    style={{ borderRadius: "8px" }}
                     editable={false}
                   />
                 </div>
@@ -218,6 +215,14 @@ const Sponsors = () => {
         </section>
 
         {role === "admin" && <NewSponsorModal onCreated={loadSponsors} />}
+        {role === "admin" && (
+          <ImportOldSponsors
+            onImported={() => {
+              void loadSponsors();
+              setImageVersion((version) => version + 1);
+            }}
+          />
+        )}
 
         {/* CBD */}
         {(activeTab === "all" || activeTab === "cbd") && cbd.length > 0 && (

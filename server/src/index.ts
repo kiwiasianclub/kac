@@ -17,6 +17,7 @@ import webhookRoutes from "./routes/webhookRoutes";
 import sponsorRoutes from "./routes/sponsorRoutes";
 import contactRoutes from "./routes/contactRoutes";
 import ticketRoutes from "./routes/ticketRoutes";
+import instagramRoutes from "./routes/instagramRoutes";
 import userRoutes from "./routes/userRoutes";
 import { User } from "./model/user";
 import { Ticket } from "./model/ticket";
@@ -149,6 +150,7 @@ app.use("/api/sponsors", sponsorRoutes);
 app.use("/api/contacts", contactRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/tickets", ticketRoutes);
+app.use("/api/instagram", instagramRoutes);
 
 // Connect to MongoDB and start the server
 mongoClientPromise

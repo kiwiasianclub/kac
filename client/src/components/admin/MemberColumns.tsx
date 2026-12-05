@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Mail, Pencil, Phone, ShieldCheck } from "lucide-react";
+import { yearOfStudyLabel } from "../../constants/signup";
 
 export interface Member {
   _id: string;
@@ -11,10 +12,14 @@ export interface Member {
   lastName: string;
   mobileNumber: string;
   pronouns?: string;
+  gender?: string;
+  physicalCard?: string;
+  signUpMethod?: string;
+  signedUpBy?: string;
   university: string;
   studentId: string;
   upi: string;
-  yearOfStudy: number;
+  yearOfStudy?: number;
   faculties: string[];
   createdAt?: string;
 }
@@ -48,12 +53,9 @@ export const getMemberColumns = (
           >
             {member.firstName} {member.lastName}
           </span>
-          {member.pronouns ? (
-            <span
-              className="truncate text-xs text-slate-500"
-              title={member.pronouns}
-            >
-              {member.pronouns}
+          {member.gender || member.pronouns ? (
+            <span className="truncate text-xs text-slate-500">
+              {member.gender || member.pronouns}
             </span>
           ) : null}
         </div>
@@ -90,7 +92,7 @@ export const getMemberColumns = (
   },
   {
     accessorFn: (member) =>
-      `${member.studentId} ${member.upi} ${member.university} ${member.yearOfStudy}`,
+      `${member.studentId} ${member.upi} ${member.university} ${yearOfStudyLabel(member.yearOfStudy)}`,
     cell: ({ row }) => (
       <div className="grid min-w-0 gap-1 text-sm leading-5">
         <div className="flex min-w-0 items-baseline gap-2">
@@ -114,7 +116,7 @@ export const getMemberColumns = (
           {row.original.university}
         </span>
         <span className="text-xs font-semibold text-slate-500">
-          Year {row.original.yearOfStudy}
+          {yearOfStudyLabel(row.original.yearOfStudy)}
         </span>
       </div>
     ),
@@ -145,6 +147,17 @@ export const getMemberColumns = (
     header: "Faculties",
     id: "faculties",
     size: 190,
+  },
+  {
+    accessorFn: (member) => member.signedUpBy ?? "",
+    cell: ({ row }) => (
+      <span className="block min-w-0 truncate" title={row.original.signedUpBy}>
+        {row.original.signedUpBy || "—"}
+      </span>
+    ),
+    header: "Signed up by",
+    id: "signedUpBy",
+    size: 150,
   },
   {
     accessorKey: "latestMembershipYear",

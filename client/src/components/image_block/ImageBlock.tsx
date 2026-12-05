@@ -1,7 +1,13 @@
-import { useState, useEffect } from "react";
-import { getImageByTag, refreshImageByTag } from "../../api/imageApi";
+import { useState, useEffect, useRef } from "react";
+import {
+  getImageByTag,
+  peekImageByTag,
+  refreshImageByTag,
+} from "../../api/imageApi";
 import { UploadModal } from "./UploadModal";
-import placeholder from "../../images/placeholder.png";
+import type { PhotoFrame } from "../executive/PhotoPositionControls";
+import { imagePositionStyle } from "../../util/photoPosition";
+import placeholder from "../../images/placeholder.webp";
 import "../../style/image_block/ImageBlock.css";
 import { Pencil } from "lucide-react";
 import { useAuth } from "../../auth/useAuth";
@@ -9,10 +15,18 @@ import { useAuth } from "../../auth/useAuth";
 interface ImageData {
   id: string | null;
   signedUrl: string | null;
+  smallUrl?: string;
   originalName?: string;
   width?: number | null;
   height?: number | null;
+  imageX?: number;
+  imageY?: number;
+  imageZoom?: number;
 }
+
+// Photos that are only ever shown small.
+const SMALL_SLOTS =
+  /^(logo|footer|title|membership-card|mascot-small)$|^sponsor-|^exec-image:/;
 
 interface ImageBlockProps {
   pageKey: string;
@@ -34,15 +48,19 @@ export function ImageBlock({
   fallbackSrc,
 }: Readonly<ImageBlockProps>) {
   const { role } = useAuth();
-  const [imageData, setImageData] = useState<ImageData | null>(null);
+  const [imageData, setImageData] = useState<ImageData | null>(() =>
+    peekImageByTag<ImageData>(pageKey)
+  );
   const [showModal, setShowModal] = useState(false);
+  const [frame, setFrame] = useState<PhotoFrame>();
+  const imageRef = useRef<HTMLImageElement>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
 
-    setImageData(null);
+    setImageData(peekImageByTag<ImageData>(pageKey));
     const loadImage = async () => {
       try {
         const data = await getImageByTag(pageKey);
@@ -65,7 +83,10 @@ export function ImageBlock({
     };
   }, [pageKey]);
 
-  const src = imageData?.signedUrl ?? fallbackSrc ?? placeholder;
+  const useSmall =
+    SMALL_SLOTS.test(pageKey) && Number(imageData?.imageZoom ?? 1) <= 1;
+  const uploaded = (useSmall && imageData?.smallUrl) || imageData?.signedUrl;
+  const src = uploaded || fallbackSrc || placeholder;
   const isFetching = imageData === null;
   const hasUploadedImage = Boolean(imageData?.signedUrl);
   const isImageLoading =
@@ -105,20 +126,23 @@ export function ImageBlock({
         ) : (
           <>
             <img
+              ref={imageRef}
               src={src}
               alt={alt}
+              decoding="async"
               width={dimensions?.width}
               height={dimensions?.height}
               onLoad={() => setLoadedSrc(src)}
               onError={() => setFailedSrc(src)}
-              style={
-                isImageLoading
+              style={{
+                ...imagePositionStyle(imageData),
+                ...(isImageLoading
                   ? {
                       opacity: 0,
                       position: dimensions ? undefined : "absolute",
                     }
-                  : undefined
-              }
+                  : undefined),
+              }}
             />
             {isImageLoading && spinner}
           </>
@@ -130,6 +154,24 @@ export function ImageBlock({
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
+              // Measure the photo's box so the preview matches it.
+              const image = imageRef.current;
+              const box = image?.closest<HTMLElement>(".image-block");
+              if (image?.offsetWidth && image.offsetHeight && box) {
+                const { objectFit, objectPosition } = getComputedStyle(image);
+                // Some photos sit at the top of a taller or shorter box.
+                const topped =
+                  objectFit === "fill" &&
+                  Math.abs(box.offsetHeight - image.offsetHeight) > 2;
+                const shape = topped ? box : image;
+                setFrame({
+                  aspect: shape.offsetWidth / shape.offsetHeight,
+                  fit: topped ? "top" : objectFit,
+                  position: objectPosition,
+                });
+              } else {
+                setFrame(undefined);
+              }
               setShowModal(true);
             }}
             onPointerDown={(event) => event.stopPropagation()}
@@ -156,6 +198,7 @@ export function ImageBlock({
             })();
           }}
           tag={pageKey}
+          frame={frame}
         />
       )}
     </>

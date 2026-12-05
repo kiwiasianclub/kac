@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { loadStripe } from "@stripe/stripe-js";
+import type { StripeElementChangeEvent } from "@stripe/stripe-js";
 import {
   Elements,
   CardNumberElement,
@@ -10,113 +10,191 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
+import { ArrowLeft } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import api from "../api/index";
 import { getCurrentDigitalCardLink } from "../api/digitalCardApi";
 import { getMembershipPrice } from "../api/membershipPriceApi";
-import { FACULTIES } from "../constants/faculties";
+import { NO_EXEC, SIGN_UP_METHODS } from "../constants/signup";
 import {
   filterMemberFieldInput,
-  getMemberValidationErrors,
   normalizeMemberProfile,
 } from "../util/memberValidation";
 import { formatMembershipPrice } from "../util/membership";
+import FormDropdown, {
+  type DropdownOption,
+} from "../components/join/FormDropdown";
+import FormField from "../components/join/FormField";
+import {
+  FACULTY_OPTIONS,
+  GENDER_OPTIONS,
+  UNIVERSITY_OPTIONS,
+  YEAR_OPTIONS,
+  toOptions,
+} from "../components/join/options";
 import "../style/common.css";
-import "../style/signup.css";
-
-import { ImageBlock } from "../components/image_block/ImageBlock";
+import "../style/join.css";
 
 const stripePromise = loadStripe(
   import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ?? ""
 );
 
-const UNIVERSITIES = [
-  "The University of Auckland",
-  "Auckland University of Technology",
-  "None",
-  "Other",
+const UOA = "The University of Auckland";
+
+const emptyForm = {
+  firstName: "",
+  lastName: "",
+  mobileNumber: "",
+  gender: "",
+  university: "",
+  studentId: "",
+  upi: "",
+  faculty: "",
+  yearOfStudy: "",
+  physicalCard: "",
+  signUpMethod: "",
+  signedUpBy: "",
+};
+
+type Field = keyof typeof emptyForm | "card";
+type Errors = Partial<Record<Field, string>>;
+
+// Order on screen, so the page can jump to the first problem.
+const FIELD_ORDER: Field[] = [
+  "firstName",
+  "lastName",
+  "mobileNumber",
+  "gender",
+  "university",
+  "studentId",
+  "upi",
+  "faculty",
+  "yearOfStudy",
+  "physicalCard",
+  "signUpMethod",
+  "signedUpBy",
+  "card",
 ];
 
-const SIGN_UP_METHODS = [
-  "Clubs Expo / O-Week",
-  "Social Media / Online",
-  "Friend / Word of Mouth",
-  "KAC Event",
-  "Other",
-];
+type Exec = { displayName: string; execRole?: string };
+
+const stripeElementOptions = {
+  style: {
+    base: {
+      fontSize: "16px",
+      fontFamily: "'Alan Sans', sans-serif",
+      color: "#0b2d4a",
+      "::placeholder": { color: "#8a9bab" },
+    },
+    invalid: { color: "#c53030" },
+  },
+};
+
+// Remembers a payment that went through while the account was not created,
+// so pressing the button again never charges the card a second time.
+const paidKey = (userId: string) => `kac-paid-signup:${userId}`;
+
+const readPaid = (userId: string) => {
+  try {
+    return localStorage.getItem(paidKey(userId));
+  } catch {
+    return null;
+  }
+};
+
+const writePaid = (userId: string, paymentIntentId: string | null) => {
+  try {
+    if (paymentIntentId) {
+      localStorage.setItem(paidKey(userId), paymentIntentId);
+    } else {
+      localStorage.removeItem(paidKey(userId));
+    }
+  } catch {
+    // Private browsing can block storage; the in-memory copy still works.
+  }
+};
+
+// api/index.ts turns server errors into plain strings.
+const errorMessage = (error: unknown) => {
+  if (typeof error === "string") return error;
+  if (error instanceof Error) return error.message;
+  return "Something went wrong. Please try again.";
+};
+
+// A saved payment the server will never accept, so stop reusing it.
+const DEAD_PAYMENT =
+  /already been used|already exists for this Google|does not belong/;
+
+const PageShell = ({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  children: React.ReactNode;
+}) => (
+  <div className="join-page">
+    <header className="join-banner">
+      <Link className="join-home" to="/">
+        <ArrowLeft aria-hidden="true" size={18} />
+        Home
+      </Link>
+      <h1 className="join-title">{title}</h1>
+      <p className="join-subtitle">{subtitle}</p>
+    </header>
+    <div className="join-card">{children}</div>
+  </div>
+);
 
 const SignUpForm = () => {
   const { user, hasAccount, loading, refresh } = useAuth();
   const navigate = useNavigate();
-
   const stripe = useStripe();
   const elements = useElements();
 
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
+  const email = user?.emails?.[0]?.value ?? "";
+  const userId = user?.id ?? "";
 
-  const initialEmail = user?.emails?.[0]?.value ?? "";
-
-  // Step 1 State
-  const [form, setForm] = useState({
-    firstName: "",
-    lastName: "",
-    email: initialEmail,
-    mobileNumber: "",
-    pronouns: "",
-    university: "",
-    studentId: "",
-    upi: "",
-    yearOfStudy: "1",
-    faculties: [] as string[],
-  });
-
-  // Step 2 State
-  const [step2Form, setStep2Form] = useState({
-    physicalCard: "",
-    signUpMethod: "",
-  });
-
-  const [isPaymentInfoOpen, setIsPaymentInfoOpen] = useState(true);
-
-  // Validation & Submission States
-  const [hasSubmittedStep1, setHasSubmittedStep1] = useState(false);
-  const [invalidFieldsStep1, setInvalidFieldsStep1] = useState<
-    Record<string, boolean>
-  >({});
-
-  const [hasSubmittedStep2, setHasSubmittedStep2] = useState(false);
-  const [invalidFieldsStep2, setInvalidFieldsStep2] = useState<
-    Record<string, boolean>
-  >({});
-
-  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [errors, setErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [membershipAmountCents, setMembershipAmountCents] = useState(500);
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+  const [newPayment, setNewPayment] = useState<string | null>(null);
+  const [execs, setExecs] = useState<Exec[]>([]);
+  const [priceCents, setPriceCents] = useState<number | null>(null);
   const [digitalCardLink, setDigitalCardLink] = useState<string | null>(null);
-  const [isDigitalCardLinkReady, setIsDigitalCardLinkReady] = useState(false);
-
-  const [isFacultyDropdownOpen, setIsFacultyDropdownOpen] = useState(false);
-  const facultyDropdownRef = useRef<HTMLDivElement>(null);
+  const [isCardLinkReady, setIsCardLinkReady] = useState(false);
+  const [cardComplete, setCardComplete] = useState({
+    number: false,
+    expiry: false,
+    cvc: false,
+  });
+  const paidIntentId = newPayment ?? (userId ? readPaid(userId) : null);
 
   useEffect(() => {
-    if (!loading) {
-      const email = user?.emails?.[0]?.value ?? "";
-      if (!user || !email) {
-        navigate("/");
-      } else if (hasAccount && currentStep !== 4) navigate("/");
-    }
-  }, [user, hasAccount, loading, navigate, currentStep]);
+    if (!loading && hasAccount && !done) navigate("/");
+  }, [loading, hasAccount, done, navigate]);
 
   useEffect(() => {
     let active = true;
 
     getMembershipPrice()
       .then((price) => {
-        if (active) setMembershipAmountCents(price.amountCents);
+        if (active) setPriceCents(price.amountCents);
       })
       .catch(() => {
-        // Keep the default price; the server still controls the charged amount.
+        // The server still decides the amount charged.
       });
+
+    // Read live, so new execs show up here as soon as they are added.
+    api
+      .get<Exec[]>("/executives")
+      .then(({ data }) => {
+        if (active && Array.isArray(data)) setExecs(data);
+      })
+      .catch((error) => console.error("Could not load executives:", error));
 
     return () => {
       active = false;
@@ -124,8 +202,7 @@ const SignUpForm = () => {
   }, []);
 
   useEffect(() => {
-    if (currentStep !== 4) return;
-
+    if (!done) return;
     let active = true;
 
     getCurrentDigitalCardLink()
@@ -136,1126 +213,521 @@ const SignUpForm = () => {
         if (active) setDigitalCardLink(null);
       })
       .finally(() => {
-        if (active) setIsDigitalCardLinkReady(true);
+        if (active) setIsCardLinkReady(true);
       });
 
     return () => {
       active = false;
     };
-  }, [currentStep]);
+  }, [done]);
 
   useLayoutEffect(() => {
-    if (currentStep === 4) {
-      window.scrollTo(0, 0);
-    }
-  }, [currentStep]);
+    window.scrollTo(0, 0);
+  }, [done]);
 
-  // Click outside to close multi-select faculty dropdown
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        facultyDropdownRef.current &&
-        !facultyDropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsFacultyDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
+  const isUoa = form.university === UOA;
+  const isStudent = form.university !== "None";
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  const setField = (field: keyof typeof emptyForm, value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+    setSubmitError(null);
+  };
+
+  const handleInput = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const field = event.target.name as keyof typeof emptyForm;
+    setField(field, filterMemberFieldInput(field, event.target.value));
+  };
+
+  const handleCard = (
+    part: keyof typeof cardComplete,
+    event: StripeElementChangeEvent
   ) => {
-    const { name, value } = e.target;
-    if (!name) return;
+    setCardComplete((current) => ({ ...current, [part]: event.complete }));
+    setErrors((current) => ({ ...current, card: event.error?.message }));
+  };
 
-    const sanitized = filterMemberFieldInput(name, value);
+  const findErrors = (): Errors => {
+    const found: Errors = {};
+    const name = /^[\p{L}\p{M} '’-]+$/u;
 
-    if (name === "university") {
-      setForm((prev) => {
-        const next = { ...prev, [name]: sanitized };
-
-        if (sanitized !== "The University of Auckland") {
-          next.upi = "";
-          next.studentId = "";
-        }
-        if (!sanitized || sanitized === "None") {
-          next.faculties = [];
-        }
-
-        return next;
-      });
-
-      const isStudentRequired = sanitized === "The University of Auckland";
-      const isFacultyRequired = sanitized !== "None";
-      const isFacultyDisabled = !sanitized || sanitized === "None";
-
-      if (isFacultyDisabled) {
-        setIsFacultyDropdownOpen(false);
+    if (!name.test(form.firstName.trim())) {
+      found.firstName = "Enter your first name.";
+    }
+    if (!name.test(form.lastName.trim())) {
+      found.lastName = "Enter your last name.";
+    }
+    if (form.mobileNumber.trim().length < 7) {
+      found.mobileNumber = "Enter your phone number.";
+    }
+    if (!form.gender) found.gender = "Select your gender.";
+    if (!form.university) found.university = "Select your university.";
+    if (isUoa) {
+      if (!/^[0-9]{7,9}$/.test(form.studentId)) {
+        found.studentId = "Your student ID is 7 to 9 digits.";
       }
+      if (!/^[a-z]{3,4}[0-9]{3}$/i.test(form.upi)) {
+        found.upi = "A UPI looks like abcd123.";
+      }
+    }
+    if (isStudent) {
+      if (!form.faculty) found.faculty = "Select your faculty.";
+      if (!form.yearOfStudy) found.yearOfStudy = "Select your year of study.";
+    }
+    if (!form.physicalCard) found.physicalCard = "Select yes or no.";
+    if (!form.signUpMethod) found.signUpMethod = "Select one.";
+    if (!form.signedUpBy) found.signedUpBy = "Select one.";
 
-      setInvalidFieldsStep1((prev) => ({
-        ...prev,
-        university: false,
-        upi: isStudentRequired ? prev.upi : false,
-        studentId: isStudentRequired ? prev.studentId : false,
-        faculties: isFacultyRequired ? prev.faculties : false,
-      }));
-
-      return;
+    const { number, expiry, cvc } = cardComplete;
+    if (!paidIntentId && !(number && expiry && cvc)) {
+      found.card = "Finish entering your card details.";
     }
 
-    setForm((prev) => ({ ...prev, [name]: sanitized }));
-
-    if (invalidFieldsStep1[name]) {
-      setInvalidFieldsStep1((prev) => ({ ...prev, [name]: false }));
-    }
+    return found;
   };
 
-  const handleStep2Change = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    if (!name) return;
-    setStep2Form((prev) => ({ ...prev, [name]: value }));
-    if (invalidFieldsStep2[name]) {
-      setInvalidFieldsStep2((prev) => ({ ...prev, [name]: false }));
-    }
+  const showProblems = (found: Errors) => {
+    setErrors(found);
+    const first = FIELD_ORDER.find((field) => found[field]);
+    if (!first) return false;
+
+    document
+      .querySelector(`[data-field="${first}"]`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
   };
 
-  const handleFacultyToggle = (faculty: string) => {
-    setForm((prev) => {
-      const currentFaculties = prev.faculties || [];
-      const updated = currentFaculties.includes(faculty)
-        ? currentFaculties.filter((f) => f !== faculty)
-        : [...currentFaculties, faculty];
-      return { ...prev, faculties: updated };
+  const rememberPayment = (paymentIntentId: string | null) => {
+    setNewPayment(paymentIntentId);
+    writePaid(userId, paymentIntentId);
+  };
+
+  const details = () => {
+    const profile = normalizeMemberProfile({
+      ...form,
+      email,
+      faculties: isStudent && form.faculty ? [form.faculty] : [],
+      studentId: isUoa ? form.studentId : "",
+      upi: isUoa ? form.upi : "",
+      yearOfStudy: isStudent ? form.yearOfStudy : "",
     });
-    if (invalidFieldsStep1.faculties) {
-      setInvalidFieldsStep1((prev) => ({ ...prev, faculties: false }));
-    }
+
+    return {
+      email,
+      faculties: profile.faculties,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      mobileNumber: profile.mobileNumber,
+      gender: profile.gender,
+      university: profile.university,
+      studentId: profile.studentId,
+      upi: profile.upi,
+      ...(isStudent ? { yearOfStudy: Number(profile.yearOfStudy) } : {}),
+      physicalCard: form.physicalCard,
+      signUpMethod: form.signUpMethod,
+      signedUpBy: form.signedUpBy,
+    };
   };
 
-  const handleContinueStep1 = (e: React.MouseEvent) => {
-    e.preventDefault();
-
-    const normalizedForm = normalizeMemberProfile(form);
-
-    const missing: Record<string, boolean> = {};
-    const nameRegex = /^[a-zA-Z\s'-]+$/;
-    const phoneRegex = /^[0-9\s()+-]+$/;
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    const firstNameClean = normalizedForm.firstName.trim();
-    if (
-      !firstNameClean ||
-      firstNameClean.length > 70 ||
-      !nameRegex.test(firstNameClean)
-    ) {
-      missing.firstName = true;
+  const payForMembership = async () => {
+    const card = elements?.getElement(CardNumberElement);
+    if (!stripe || !card) {
+      throw new Error("The payment form is still loading. Try again.");
     }
 
-    const lastNameClean = normalizedForm.lastName.trim();
-    if (
-      !lastNameClean ||
-      lastNameClean.length > 70 ||
-      !nameRegex.test(lastNameClean)
-    ) {
-      missing.lastName = true;
-    }
-
-    const emailClean = (normalizedForm.email || initialEmail).trim();
-    if (!emailClean || !emailRegex.test(emailClean)) {
-      missing.email = true;
-    }
-
-    const mobileClean = normalizedForm.mobileNumber.trim();
-    if (
-      !mobileClean ||
-      mobileClean.length > 30 ||
-      !phoneRegex.test(mobileClean)
-    ) {
-      missing.mobileNumber = true;
-    }
-
-    const pronounsClean = normalizedForm.pronouns.trim();
-    if (!pronounsClean || pronounsClean.length > 128) {
-      missing.pronouns = true;
-    }
-
-    if (!normalizedForm.university) {
-      missing.university = true;
-    }
-
-    const isStudentRequired =
-      normalizedForm.university === "The University of Auckland";
-
-    if (isStudentRequired) {
-      const upiClean = normalizedForm.upi.trim();
-      const upiRegex = /^([a-zA-Z]{3,4}[0-9]{3}|N\/A)$/i;
-      if (!upiClean || !upiRegex.test(upiClean)) {
-        missing.upi = true;
-      }
-
-      const studentIdClean = normalizedForm.studentId.trim();
-      const studentIdRegex = /^([0-9]{7,9}|N\/A)$/i;
-      if (!studentIdClean || !studentIdRegex.test(studentIdClean)) {
-        missing.studentId = true;
-      }
-    }
-
-    const isFacultyRequired =
-      normalizedForm.university && normalizedForm.university !== "None";
-    if (isFacultyRequired && normalizedForm.faculties.length === 0) {
-      missing.faculties = true;
-    }
-
-    const validationErrors = getMemberValidationErrors(normalizedForm, {
-      requireYearOfStudy: true,
+    const { data } = await api.post("/payments/create-payment-intent", {
+      type: "membership",
     });
-    if (validationErrors.length > 0) {
-      setSubmitError(validationErrors.join(" "));
+    const { error, paymentIntent } = await stripe.confirmCardPayment(
+      data.clientSecret,
+      {
+        payment_method: {
+          card,
+          billing_details: {
+            name: `${form.firstName} ${form.lastName}`.trim(),
+            email,
+          },
+        },
+      }
+    );
+
+    if (error) {
+      throw new Error(error.message ?? "Payment failed. Please try again.");
+    }
+    if (paymentIntent?.status !== "succeeded") {
+      throw new Error("Payment has not been completed yet.");
     }
 
-    setInvalidFieldsStep1(missing);
-    setHasSubmittedStep1(true);
-
-    if (Object.keys(missing).length > 0 || validationErrors.length > 0) {
-      return;
-    }
-
-    setCurrentStep(2);
+    return paymentIntent.id;
   };
 
-  const handleContinueStep2 = (e: React.MouseEvent) => {
-    e.preventDefault();
-
-    const missing: Record<string, boolean> = {};
-    if (!step2Form.physicalCard) missing.physicalCard = true;
-    if (!step2Form.signUpMethod) missing.signUpMethod = true;
-
-    setInvalidFieldsStep2(missing);
-    setHasSubmittedStep2(true);
-
-    if (Object.keys(missing).length > 0) {
-      return;
-    }
-
-    if (!isPaymentInfoOpen) {
-      setIsPaymentInfoOpen(true);
-    }
-
-    setCurrentStep(3);
-  };
-
-  const handleConfirmSubmit = async (e: React.MouseEvent) => {
-    e.preventDefault();
-
-    if (!stripe || !elements) {
-      setSubmitError("Payment processor is not ready yet. Please try again.");
-      return;
-    }
-
-    const cardNumberElement = elements.getElement(CardNumberElement);
-    if (!cardNumberElement) {
-      setSubmitError(
-        "Card details missing or incomplete. Please check Step 2."
-      );
-      return;
-    }
-
-    const normalizedForm = normalizeMemberProfile(form);
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (submitting) return;
+    setSubmitError(null);
+    if (showProblems(findErrors())) return;
 
     setSubmitting(true);
-    setSubmitError(null);
-
     try {
-      const { data } = await api.post("/payments/create-payment-intent", {
-        type: "membership",
-      });
+      let paymentIntentId = paidIntentId;
 
-      const { error: stripeError, paymentIntent } =
-        await stripe.confirmCardPayment(data.clientSecret, {
-          payment_method: { card: cardNumberElement },
-        });
-
-      if (stripeError) {
-        setSubmitError(
-          stripeError.message ?? "Payment failed. Please try again."
-        );
-        return;
+      if (!paymentIntentId) {
+        // Catch anything the server would reject BEFORE taking money.
+        await api.post("/users/signup/check", details());
+        paymentIntentId = await payForMembership();
+        rememberPayment(paymentIntentId);
       }
 
-      if (!paymentIntent || paymentIntent.status !== "succeeded") {
-        setSubmitError("Payment has not been completed yet.");
-        return;
-      }
+      await api.post("/users/signup", { ...details(), paymentIntentId });
 
-      await api.post("/users/signup", {
-        faculties: normalizedForm.faculties,
-        firstName: normalizedForm.firstName,
-        lastName: normalizedForm.lastName,
-        mobileNumber: normalizedForm.mobileNumber,
-        pronouns: normalizedForm.pronouns,
-        studentId: normalizedForm.studentId,
-        university: normalizedForm.university,
-        upi: normalizedForm.upi,
-        yearOfStudy: Number(normalizedForm.yearOfStudy || 1),
-        email: normalizedForm.email || initialEmail,
-        ...step2Form,
-        paymentIntentId: paymentIntent.id,
-      });
-
-      setCurrentStep(4);
-      setTimeout(async () => {
-        await refresh();
-        navigate("/profile");
-      }, 600000); // 1 minute delay before redirecting to profile page - can be adjusted
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        setSubmitError(
-          err.response?.data?.message ??
-            "Something went wrong. Please try again."
-        );
-      } else if (err instanceof Error) {
-        setSubmitError(err.message);
-      } else {
-        setSubmitError("Something went wrong. Please try again.");
-      }
+      rememberPayment(null);
+      setDone(true);
+      void refresh();
+    } catch (error) {
+      const message = errorMessage(error);
+      if (DEAD_PAYMENT.test(message)) rememberPayment(null);
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) return <p style={{ padding: "2rem" }}>Loading...</p>;
+  if (done) {
+    return (
+      <PageShell
+        title="Welcome to KAC!"
+        subtitle="Thanks for joining. Your membership is all set."
+      >
+        <div className="join-success">
+          <p>Here is the link for your digital KAC card:</p>
+          <p className="join-success-link">
+            {!isCardLinkReady ? (
+              "Loading your digital card link…"
+            ) : digitalCardLink ? (
+              <a
+                href={digitalCardLink}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {digitalCardLink}
+              </a>
+            ) : (
+              "Your digital card link will be available on your profile."
+            )}
+          </p>
+          <Link className="join-submit" to="/">
+            Back Home
+          </Link>
+        </div>
+      </PageShell>
+    );
+  }
 
-  const hasStep1Errors =
-    hasSubmittedStep1 && Object.keys(invalidFieldsStep1).length > 0;
-  const hasStep2Errors =
-    hasSubmittedStep2 && Object.keys(invalidFieldsStep2).length > 0;
-
-  const isStudentRequired = form.university === "The University of Auckland";
-  const isStudentFieldsDisabled = !isStudentRequired;
-
-  const isFacultyRequired = form.university && form.university !== "None";
-  const isFacultyDisabled = !form.university || form.university === "None";
-
-  const stripeElementOptions = {
-    style: {
-      base: {
-        fontSize: "15px",
-        fontFamily: "'Alan Sans', sans-serif",
-        color: "#2d3748",
-        "::placeholder": {
-          color: "#a0aec0",
-        },
-      },
-      invalid: {
-        color: "#e53e3e",
-      },
-    },
+  const shellProps = {
+    title: "Join Us",
+    subtitle:
+      "Join KAC this year to meet your people, enjoy members-only events, and unlock perks from our sponsors!",
   };
 
+  if (loading) {
+    return (
+      <PageShell {...shellProps}>
+        <p className="join-note">Loading…</p>
+      </PageShell>
+    );
+  }
+
+  if (!user || !email) {
+    return (
+      <PageShell {...shellProps}>
+        <div className="join-success">
+          <p>Sign in with Google first, then fill in your details.</p>
+          <a className="join-submit" href="/api/auth/google">
+            Sign in with Google
+          </a>
+        </div>
+      </PageShell>
+    );
+  }
+
+  const textInput = (
+    name: keyof typeof emptyForm,
+    props: React.InputHTMLAttributes<HTMLInputElement>
+  ) => (
+    <input
+      className="join-control"
+      id={`join-${name}`}
+      name={name}
+      value={form[name]}
+      onChange={handleInput}
+      aria-invalid={errors[name] ? true : undefined}
+      {...props}
+    />
+  );
+
+  const dropdown = (
+    name: keyof typeof emptyForm,
+    placeholder: string,
+    options: DropdownOption[]
+  ) => (
+    <FormDropdown
+      id={`join-${name}`}
+      labelledBy={`join-${name}-label`}
+      value={form[name]}
+      options={options}
+      placeholder={placeholder}
+      invalid={!!errors[name]}
+      onChange={(value) => setField(name, value)}
+    />
+  );
+
+  const execOptions: DropdownOption[] = [
+    { value: NO_EXEC, label: NO_EXEC },
+    ...[...execs]
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))
+      .filter(
+        (exec, index, all) => all[index - 1]?.displayName !== exec.displayName
+      )
+      .map((exec) => ({
+        value: exec.displayName,
+        label: exec.displayName,
+        hint: exec.execRole,
+      })),
+  ];
+
   return (
-    <div className="signup-page-wrapper">
-      <div className="signup-content-container">
-        <div className="signup-silhouette-mascot">
-          <ImageBlock
-            pageKey="signup-silhouette-mascot"
-            alt="Mascot Silhouette"
-            editable={false}
-          />
-        </div>
-        <div className="signup-hero-side mt-30">
-          {currentStep === 4 ? (
-            <h1 className="signup-hero-title">
-              WELCOME TO
-              <br />
-              THE KAC
-              <br />
-              FAM!
-            </h1>
-          ) : (
-            <h1 className="signup-hero-title">
-              JOIN THE
-              <br />
-              KAC FAM
-              <br />
-              TODAY!
-            </h1>
-          )}
-        </div>
+    <PageShell {...shellProps}>
+      <form className="join-form" onSubmit={handleSubmit} noValidate>
+        <section>
+          <h2 className="join-heading">Personal Information</h2>
+          <div className="join-grid">
+            <FormField
+              name="firstName"
+              label="First Name"
+              error={errors.firstName}
+            >
+              {textInput("firstName", {
+                placeholder: "Enter your first name",
+                autoComplete: "given-name",
+              })}
+            </FormField>
+            <FormField
+              name="lastName"
+              label="Last Name"
+              error={errors.lastName}
+            >
+              {textInput("lastName", {
+                placeholder: "Enter your last name",
+                autoComplete: "family-name",
+              })}
+            </FormField>
+            <FormField
+              name="mobileNumber"
+              label="Phone Number"
+              error={errors.mobileNumber}
+            >
+              {textInput("mobileNumber", {
+                placeholder: "Enter your phone number",
+                type: "tel",
+                inputMode: "numeric",
+                autoComplete: "tel",
+              })}
+            </FormField>
+            <FormField name="email" label="Email" required={false}>
+              <input
+                className="join-control"
+                id="join-email"
+                type="email"
+                value={email}
+                readOnly
+              />
+            </FormField>
+            <FormField name="gender" label="Gender" error={errors.gender}>
+              {dropdown("gender", "Select your gender", GENDER_OPTIONS)}
+            </FormField>
+          </div>
+        </section>
 
-        <div className="signup-card-side mt-25">
-          <div className="signup-card">
-            {currentStep > 1 && currentStep < 4 && (
-              <button
-                type="button"
-                className="signup-back-btn"
-                onClick={() =>
-                  setCurrentStep((prev) => (prev - 1) as 1 | 2 | 3)
-                }
-              >
-                &lt; Back
-              </button>
+        <section>
+          <h2 className="join-heading">University Information</h2>
+          <div className="join-grid">
+            <FormField
+              name="university"
+              label="University"
+              error={errors.university}
+              full
+            >
+              {dropdown(
+                "university",
+                "Select your university",
+                UNIVERSITY_OPTIONS
+              )}
+            </FormField>
+            {isUoa && (
+              <>
+                <FormField
+                  name="studentId"
+                  label="Student ID Number"
+                  hint="For example, 123456789."
+                  error={errors.studentId}
+                >
+                  {textInput("studentId", {
+                    placeholder: "Enter your student ID",
+                    inputMode: "numeric",
+                  })}
+                </FormField>
+                <FormField
+                  name="upi"
+                  label="UPI"
+                  hint="For example, abcd123."
+                  error={errors.upi}
+                >
+                  {textInput("upi", {
+                    placeholder: "Enter your UPI",
+                    autoCapitalize: "none",
+                    autoCorrect: "off",
+                  })}
+                </FormField>
+              </>
             )}
-
-            {currentStep < 4 && (
-              <div className="signup-stepper">
-                <div
-                  className={`signup-step-item ${currentStep === 1 ? "active" : ""}`}
+            {isStudent && (
+              <>
+                <FormField
+                  name="faculty"
+                  label="Faculty"
+                  error={errors.faculty}
                 >
-                  <div className="signup-step-circle">1</div>
-                  <span className="signup-step-label">About you</span>
-                </div>
-                <div
-                  className={`signup-step-item ${currentStep === 2 ? "active" : ""}`}
+                  {dropdown("faculty", "Select your faculty", FACULTY_OPTIONS)}
+                </FormField>
+                <FormField
+                  name="yearOfStudy"
+                  label="Year of Study"
+                  error={errors.yearOfStudy}
                 >
-                  <div className="signup-step-circle">2</div>
-                  <span className="signup-step-label">Payment info</span>
-                </div>
-                <div
-                  className={`signup-step-item ${currentStep === 3 ? "active" : ""}`}
-                >
-                  <div className="signup-step-circle">3</div>
-                  <span className="signup-step-label">Submit</span>
-                </div>
-              </div>
-            )}
-
-            {((currentStep === 1 && hasStep1Errors) ||
-              (currentStep === 2 && hasStep2Errors)) && (
-              <div className="signup-global-error">
-                <span className="signup-error-icon-badge">!</span>
-                <span>Please fill out all required sections</span>
-              </div>
-            )}
-
-            {submitError && currentStep === 3 && (
-              <div className="signup-global-error">
-                <span className="signup-error-icon-badge">!</span>
-                <span>{submitError}</span>
-              </div>
-            )}
-
-            {/* STEP 1 VIEW */}
-            <div style={{ display: currentStep === 1 ? "block" : "none" }}>
-              <div className="signup-form-grid">
-                {/* First Name */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">First Name</span>
-                      {invalidFieldsStep1.firstName && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-                  <input
-                    type="text"
-                    name="firstName"
-                    className="signup-input"
-                    placeholder="Your first name here"
-                    value={form.firstName}
-                    onChange={handleChange}
-                    maxLength={70}
-                  />
-                </div>
-
-                {/* Last Name */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">Last Name</span>
-                      {invalidFieldsStep1.lastName && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-                  <input
-                    type="text"
-                    name="lastName"
-                    className="signup-input"
-                    placeholder="Your last name here"
-                    value={form.lastName}
-                    onChange={handleChange}
-                    maxLength={70}
-                  />
-                </div>
-
-                {/* Email Address */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">Email Address</span>
-                      {invalidFieldsStep1.email && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-                  <input
-                    type="email"
-                    name="email"
-                    className="signup-input"
-                    placeholder="Your email address here"
-                    value={form.email || initialEmail}
-                    readOnly
-                  />
-                </div>
-
-                {/* Phone Number */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">Phone Number</span>
-                      {invalidFieldsStep1.mobileNumber && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-                  <input
-                    type="tel"
-                    name="mobileNumber"
-                    className="signup-input"
-                    placeholder="Your phone number here"
-                    value={form.mobileNumber}
-                    onChange={handleChange}
-                    maxLength={30}
-                  />
-                </div>
-
-                {/* Pronouns */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">Pronouns</span>
-                      {invalidFieldsStep1.pronouns && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-                  <input
-                    type="text"
-                    name="pronouns"
-                    className="signup-input"
-                    placeholder="Your pronouns here"
-                    value={form.pronouns}
-                    onChange={handleChange}
-                    maxLength={128}
-                  />
-                </div>
-
-                {/* University Dropdown */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">University</span>
-                      {invalidFieldsStep1.university && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-                  <select
-                    name="university"
-                    className="signup-select"
-                    value={form.university}
-                    onChange={handleChange}
-                  >
-                    <option value="" disabled>
-                      Please select your university
-                    </option>
-                    {UNIVERSITIES.map((uni) => (
-                      <option key={uni} value={uni}>
-                        {uni}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Student Username / UPI */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">
-                        Student Username / UPI
-                      </span>
-                      {invalidFieldsStep1.upi && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    {isStudentRequired && (
-                      <span className="signup-required-badge">Required</span>
-                    )}
-                  </div>
-                  <p className="signup-field-subtext">
-                    E.g. UOA UPI Format: abcd123.
-                  </p>
-                  <input
-                    type="text"
-                    name="upi"
-                    className="signup-input"
-                    placeholder="Your student username / UPI here"
-                    value={form.upi}
-                    onChange={handleChange}
-                    disabled={isStudentFieldsDisabled}
-                  />
-                </div>
-
-                {/* Student ID Number */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">
-                        Student ID Number
-                      </span>
-                      {invalidFieldsStep1.studentId && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    {isStudentRequired && (
-                      <span className="signup-required-badge">Required</span>
-                    )}
-                  </div>
-                  <p className="signup-field-subtext">E.g. 123456789.</p>
-                  <input
-                    type="text"
-                    name="studentId"
-                    className="signup-input"
-                    placeholder="Your student ID number here"
-                    value={form.studentId}
-                    onChange={handleChange}
-                    disabled={isStudentFieldsDisabled}
-                  />
-                </div>
-
-                {/* Faculty Dropdown (Multi-Select) */}
-                <div className="signup-field-group full-width">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">Faculty</span>
-                      {invalidFieldsStep1.faculties && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    {isFacultyRequired && (
-                      <span className="signup-required-badge">Required</span>
-                    )}
-                  </div>
-
-                  <div
-                    className="signup-multi-select-container"
-                    ref={facultyDropdownRef}
-                  >
-                    <div
-                      className={`signup-multi-select-trigger${
-                        isFacultyDisabled ? " is-disabled" : ""
-                      }`}
-                      onClick={() => {
-                        if (isFacultyDisabled) return;
-                        setIsFacultyDropdownOpen(!isFacultyDropdownOpen);
-                      }}
-                      aria-disabled={isFacultyDisabled}
-                    >
-                      {form.faculties.length > 0 ? (
-                        <span className="signup-multi-select-values">
-                          {form.faculties.join(", ")}
-                        </span>
-                      ) : (
-                        <span className="signup-multi-select-placeholder">
-                          Please select your faculty
-                        </span>
-                      )}
-                      <span
-                        className={`signup-chevron-icon signup-faculty-chevron${
-                          isFacultyDropdownOpen ? " is-open" : ""
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {isFacultyDropdownOpen ? "▲" : "▼"}
-                      </span>
-                    </div>
-
-                    {isFacultyDropdownOpen && (
-                      <div className="signup-multi-select-dropdown">
-                        {FACULTIES.map((faculty) => (
-                          <label
-                            key={faculty}
-                            className="signup-multi-select-option"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={form.faculties.includes(faculty)}
-                              onChange={() => handleFacultyToggle(faculty)}
-                            />
-                            <span>{faculty}</span>
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="signup-actions">
-                <button
-                  type="button"
-                  className="signup-continue-btn"
-                  onClick={handleContinueStep1}
-                >
-                  Continue &gt;
-                </button>
-              </div>
-            </div>
-
-            {/* STEP 2 VIEW */}
-            <div style={{ display: currentStep === 2 ? "block" : "none" }}>
-              <div className="signup-form-grid">
-                {/* Physical KAC Card */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">
-                        Physical KAC Card
-                      </span>
-                      {invalidFieldsStep2.physicalCard && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-                  <p className="signup-field-subtext">
-                    Do you already have a physcial KAC card?
-                  </p>
-                  <select
-                    name="physicalCard"
-                    className="signup-select"
-                    value={step2Form.physicalCard}
-                    onChange={handleStep2Change}
-                  >
-                    <option value="" disabled>
-                      Please select yes or no
-                    </option>
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                  </select>
-                </div>
-
-                {/* Sign Up Method */}
-                <div className="signup-field-group">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">Sign Up Method</span>
-                      {invalidFieldsStep2.signUpMethod && (
-                        <span className="signup-field-error-badge">!</span>
-                      )}
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-                  <p className="signup-field-subtext">
-                    How did you sign up to KAC?
-                  </p>
-                  <select
-                    name="signUpMethod"
-                    className="signup-select"
-                    value={step2Form.signUpMethod}
-                    onChange={handleStep2Change}
-                  >
-                    <option value="" disabled>
-                      Please select what fits best
-                    </option>
-                    {SIGN_UP_METHODS.map((method) => (
-                      <option key={method} value={method}>
-                        {method}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Payment Information Section */}
-                <div className="signup-field-group full-width">
-                  <div className="signup-field-header">
-                    <div className="signup-field-label-wrapper">
-                      <span className="signup-field-label">
-                        Payment Information
-                      </span>
-                    </div>
-                    <span className="signup-required-badge">Required</span>
-                  </div>
-
-                  <div
-                    className="signup-accordion-trigger"
-                    onClick={() => setIsPaymentInfoOpen(!isPaymentInfoOpen)}
-                  >
-                    <span>Please enter your card details</span>
-                    <span className="signup-chevron-icon">
-                      {isPaymentInfoOpen ? "▲" : "▼"}
-                    </span>
-                  </div>
-
-                  <div
-                    className="signup-card-details-box"
-                    style={{ display: isPaymentInfoOpen ? "flex" : "none" }}
-                  >
-                    {/* Card Number */}
-                    <div className="signup-field-group">
-                      <span className="signup-field-label">Card Number</span>
-                      <div className="signup-stripe-element-wrapper">
-                        <CardNumberElement options={stripeElementOptions} />
-                      </div>
-                    </div>
-
-                    {/* Expiry Date & CVC / CVV */}
-                    <div className="signup-form-grid">
-                      <div className="signup-field-group">
-                        <span className="signup-field-label">Expiry Date</span>
-                        <div className="signup-stripe-element-wrapper">
-                          <CardExpiryElement options={stripeElementOptions} />
-                        </div>
-                      </div>
-
-                      <div className="signup-field-group">
-                        <span className="signup-field-label">CVC / CVV</span>
-                        <div className="signup-stripe-element-wrapper">
-                          <CardCvcElement options={stripeElementOptions} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="signup-total-text">
-                    Total: {formatMembershipPrice(membershipAmountCents)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="signup-actions">
-                <button
-                  type="button"
-                  className="signup-continue-btn"
-                  onClick={handleContinueStep2}
-                >
-                  Continue &gt;
-                </button>
-              </div>
-            </div>
-
-            {/* STEP 3 VIEW (SUMMARY & CONFIRM) */}
-            <div style={{ display: currentStep === 3 ? "block" : "none" }}>
-              <div className="signup-form-grid">
-                {/* First Name */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">First Name</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {form.firstName || "—"}
-                  </div>
-                </div>
-
-                {/* Last Name */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">Last Name</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {form.lastName || "—"}
-                  </div>
-                </div>
-
-                {/* Email Address */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">Email Address</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {form.email || initialEmail || "—"}
-                  </div>
-                </div>
-
-                {/* Mobile Phone Number */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">
-                      Mobile Phone Number
-                    </span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {form.mobileNumber || "—"}
-                  </div>
-                </div>
-
-                {/* Pronouns */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">Pronouns</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {form.pronouns || "—"}
-                  </div>
-                </div>
-
-                {/* University */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">University</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {form.university || "—"}
-                  </div>
-                </div>
-
-                {/* Faculty */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">Faculty</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {form.faculties.length > 0
-                      ? form.faculties.join(", ")
-                      : "—"}
-                  </div>
-                </div>
-
-                {/* Student Username / UPI */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">
-                      Student Username / UPI
-                    </span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">{form.upi || "—"}</div>
-                </div>
-
-                {/* Student ID Number */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">
-                      Student ID Number
-                    </span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(1)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {form.studentId || "—"}
-                  </div>
-                </div>
-
-                {/* Physical KAC Card */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">
-                      Physical KAC Card
-                    </span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(2)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {step2Form.physicalCard || "—"}
-                  </div>
-                </div>
-
-                {/* Sign Up Method */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">Sign Up Method</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(2)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    {step2Form.signUpMethod || "—"}
-                  </div>
-                </div>
-
-                {/* Card Number */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">Card Number</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(2)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">
-                    •••• •••• •••• ••••
-                  </div>
-                </div>
-
-                {/* Expiry Date */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">Expiry Date</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(2)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">••/••</div>
-                </div>
-
-                {/* CVC / CVV */}
-                <div className="signup-field-group">
-                  <div className="signup-summary-header">
-                    <span className="signup-summary-label">CVC / CVV</span>
-                    <button
-                      type="button"
-                      className="signup-summary-edit-btn"
-                      onClick={() => setCurrentStep(2)}
-                    >
-                      edit &gt;
-                    </button>
-                  </div>
-                  <div className="signup-summary-value">•••</div>
-                </div>
-              </div>
-
-              <div className="signup-actions">
-                <button
-                  type="button"
-                  className="signup-continue-btn"
-                  onClick={handleConfirmSubmit}
-                  disabled={submitting}
-                >
-                  {submitting ? "Processing..." : "Confirm >"}
-                </button>
-              </div>
-            </div>
-
-            {/* STEP 4 VIEW (SUCCESS / WELCOME) */}
-            {currentStep === 4 && (
-              <div className="signup-success-container  mt-10">
-                <h2 className="signup-success-title ">
-                  Thank you for your submission!
-                </h2>
-
-                <div className="signup-success-text-group">
-                  <p className="signup-success-text">
-                    Here is the link for your digital KAC card:
-                  </p>
-                  <p className="signup-success-link">
-                    {!isDigitalCardLinkReady ? (
-                      "Loading your digital card link…"
-                    ) : digitalCardLink ? (
-                      <a
-                        className="underline underline-offset-2"
-                        href={digitalCardLink}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        {digitalCardLink}
-                      </a>
-                    ) : (
-                      "Your digital card link will be available on your profile."
-                    )}
-                  </p>
-                </div>
-
-                <div className="signup-actions">
-                  <button
-                    type="button"
-                    className="signup-continue-btn"
-                    onClick={async () => {
-                      await refresh();
-                      navigate("/");
-                    }}
-                  >
-                    Back Home &gt;
-                  </button>
-                </div>
-              </div>
+                  {dropdown("yearOfStudy", "Select your year", YEAR_OPTIONS)}
+                </FormField>
+              </>
             )}
           </div>
-        </div>
-      </div>
-    </div>
+        </section>
+
+        <section>
+          <h2 className="join-heading">Membership</h2>
+          <div className="join-grid">
+            <FormField
+              name="physicalCard"
+              label="Do you have a physical KAC card?"
+              error={errors.physicalCard}
+              full
+            >
+              {dropdown(
+                "physicalCard",
+                "Select yes or no",
+                toOptions(["Yes", "No"])
+              )}
+            </FormField>
+            <FormField
+              name="signUpMethod"
+              label="How did you sign up?"
+              error={errors.signUpMethod}
+            >
+              {dropdown(
+                "signUpMethod",
+                "Select what fits best",
+                toOptions(SIGN_UP_METHODS)
+              )}
+            </FormField>
+            <FormField
+              name="signedUpBy"
+              label="Signed up by exec"
+              error={errors.signedUpBy}
+            >
+              {dropdown("signedUpBy", "Select an exec", execOptions)}
+            </FormField>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="join-heading">Payment Details</h2>
+          {paidIntentId ? (
+            <p className="join-paid">
+              Your payment has gone through. Fix anything below and press the
+              button again. You will not be charged twice.
+            </p>
+          ) : null}
+          <div
+            className={`join-card-box${errors.card ? " has-error" : ""}`}
+            data-field="card"
+            hidden={!!paidIntentId}
+          >
+            <div className="join-field is-full">
+              <span className="join-label">Card Number</span>
+              <div className="join-control join-stripe">
+                <CardNumberElement
+                  options={{ ...stripeElementOptions, showIcon: true }}
+                  onChange={(event) => handleCard("number", event)}
+                />
+              </div>
+            </div>
+            <div className="join-field">
+              <span className="join-label">Expiry Date</span>
+              <div className="join-control join-stripe">
+                <CardExpiryElement
+                  options={stripeElementOptions}
+                  onChange={(event) => handleCard("expiry", event)}
+                />
+              </div>
+            </div>
+            <div className="join-field">
+              <span className="join-label">CVC</span>
+              <div className="join-control join-stripe">
+                <CardCvcElement
+                  options={stripeElementOptions}
+                  onChange={(event) => handleCard("cvc", event)}
+                />
+              </div>
+            </div>
+          </div>
+          {errors.card && !paidIntentId && (
+            <p className="join-error" role="alert">
+              {errors.card}
+            </p>
+          )}
+        </section>
+
+        {submitError && (
+          <p className="join-alert" role="alert">
+            {submitError}
+          </p>
+        )}
+
+        <button
+          className="join-submit"
+          type="submit"
+          disabled={submitting || !stripe}
+        >
+          {submitting
+            ? "Processing…"
+            : paidIntentId || priceCents === null
+              ? "Complete Registration"
+              : `Complete Registration - ${formatMembershipPrice(priceCents)}`}
+        </button>
+      </form>
+    </PageShell>
   );
 };
 
 const SignUp = () => (
-  <Elements stripe={stripePromise}>
+  <Elements
+    stripe={stripePromise}
+    options={{
+      fonts: [
+        {
+          cssSrc: "https://fonts.bunny.net/css?family=alan-sans:300,400",
+        },
+      ],
+    }}
+  >
     <SignUpForm />
   </Elements>
 );

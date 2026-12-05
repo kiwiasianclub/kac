@@ -16,6 +16,9 @@ const executiveSchema = new Schema(
     greenFlag: { type: String, required: true },
     redFlag: { type: String, required: true },
     emojis: { type: String, required: true },
+    imageX: { type: Number, default: 50, min: 0, max: 100 },
+    imageY: { type: Number, default: 50, min: 0, max: 100 },
+    imageZoom: { type: Number, default: 1, min: 1, max: 3 },
   },
   { timestamps: true, versionKey: false }
 );

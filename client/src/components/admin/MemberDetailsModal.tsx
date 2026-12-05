@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { deleteMember, updateMember } from "../../api/usersApi";
 import { FACULTIES } from "../../constants/faculties";
+import { yearOfStudyLabel } from "../../constants/signup";
 import {
   filterMemberFieldInput,
   getMemberInputProps,
@@ -53,11 +54,11 @@ export default function MemberDetailsModal({
         ? ""
         : String(member.latestMembershipYear),
     mobileNumber: member.mobileNumber,
-    pronouns: member.pronouns ?? "",
+    gender: member.gender || member.pronouns || "",
     studentId: member.studentId,
     university: member.university,
     upi: member.upi,
-    yearOfStudy: String(member.yearOfStudy),
+    yearOfStudy: yearOfStudyLabel(member.yearOfStudy),
   });
   const isOnlyAdmin = member.isAdmin && adminCount <= 1;
   const adminChangeBlockedReason = isCurrentUser
@@ -246,14 +247,13 @@ export default function MemberDetailsModal({
                 </label>
 
                 <label className="grid gap-1 md:col-span-2">
-                  <span className={labelClass}>Pronouns</span>
+                  <span className={labelClass}>Gender</span>
                   <input
-                    {...getMemberInputProps("pronouns")}
                     className={inputClass}
                     onChange={(event) =>
-                      updateField("pronouns", event.target.value)
+                      updateField("gender", event.target.value)
                     }
-                    value={form.pronouns}
+                    value={form.gender}
                     disabled
                   />
                 </label>
@@ -314,7 +314,6 @@ export default function MemberDetailsModal({
                 <label className="grid gap-1">
                   <span className={labelClass}>Year of study</span>
                   <input
-                    {...getMemberInputProps("yearOfStudy")}
                     className={inputClass}
                     onChange={(event) =>
                       updateField("yearOfStudy", event.target.value)
@@ -359,6 +358,28 @@ export default function MemberDetailsModal({
                     </label>
                   ))}
                 </div>
+              </div>
+            </section>
+
+            <section className="grid gap-4 rounded-lg border border-slate-200 bg-white p-4">
+              <h3 className="text-base font-bold text-slate-950">
+                Sign-up answers
+              </h3>
+              <div className="grid gap-4 md:grid-cols-3">
+                {[
+                  ["Signed up by", member.signedUpBy],
+                  ["How they signed up", member.signUpMethod],
+                  ["Has physical card", member.physicalCard],
+                ].map(([label, value]) => (
+                  <label className="grid gap-1" key={label}>
+                    <span className={labelClass}>{label}</span>
+                    <input
+                      className={inputClass}
+                      disabled
+                      value={value || "—"}
+                    />
+                  </label>
+                ))}
               </div>
             </section>
 

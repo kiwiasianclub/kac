@@ -1,49 +1,36 @@
-import React, { useCallback, useEffect } from "react";
-
-interface LightboxImage {
-  _id?: string;
-  id?: string;
-  signedUrl: string;
-  originalName?: string;
-}
+import { useCallback, useEffect, useRef } from "react";
+import type { TouchEvent } from "react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
+import { downloadUrl, type GalleryImage } from "../util/gallery";
 
 interface LightboxProps {
-  images: LightboxImage[];
+  images: GalleryImage[];
   activeIndex: number;
   onClose: () => void;
   onSelectIndex: (index: number) => void;
 }
 
-export const PastEventLightbox: React.FC<LightboxProps> = ({
+export function PastEventLightbox({
   images,
   activeIndex,
   onClose,
   onSelectIndex,
-}) => {
-  const isFirst = activeIndex === 0;
-  const isLast = activeIndex === images.length - 1;
+}: Readonly<LightboxProps>) {
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const count = images.length;
 
-  const handlePrev = useCallback(
-    (e?: React.MouseEvent) => {
-      e?.stopPropagation();
-      if (!isFirst) onSelectIndex(activeIndex - 1);
-    },
-    [activeIndex, isFirst, onSelectIndex]
-  );
-
-  const handleNext = useCallback(
-    (e?: React.MouseEvent) => {
-      e?.stopPropagation();
-      if (!isLast) onSelectIndex(activeIndex + 1);
-    },
-    [activeIndex, isLast, onSelectIndex]
+  // Goes round to the other end after the first or last photo.
+  const step = useCallback(
+    (by: number) => onSelectIndex((activeIndex + by + count) % count),
+    [activeIndex, count, onSelectIndex]
   );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if (e.key === "ArrowLeft") handlePrev();
-      if (e.key === "ArrowRight") handleNext();
+      if (e.key === "ArrowLeft") step(-1);
+      if (e.key === "ArrowRight") step(1);
     };
 
     const previousOverflow = document.body.style.overflow;
@@ -54,78 +41,96 @@ export const PastEventLightbox: React.FC<LightboxProps> = ({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [handlePrev, handleNext, onClose]);
+  }, [step, onClose]);
 
-  if (!images || images.length === 0) return null;
+  const handleTouchEnd = (e: TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || count < 2) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      step(dx < 0 ? 1 : -1);
+    }
+  };
 
-  return (
-    <div className="past-event-lightbox" onClick={onClose}>
-      <div
-        className="past-event-lightbox-backdrop"
-        role="button"
-        tabIndex={-1}
-        aria-label="Close lightbox"
+  const photo = images[activeIndex];
+  if (!photo) return null;
+
+  return createPortal(
+    <div
+      className="photo-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photo viewer"
+      onClick={onClose}
+      onTouchStart={(e) => {
+        touchStart.current =
+          e.touches.length === 1
+            ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+            : null;
+      }}
+      onTouchEnd={handleTouchEnd}
+    >
+      <img
+        className="photo-viewer__image"
+        src={photo.signedUrl}
+        alt={`Photo ${activeIndex + 1}`}
+        onClick={(e) => e.stopPropagation()}
       />
 
-      {!isFirst && (
+      <div className="photo-viewer__top" onClick={(e) => e.stopPropagation()}>
+        <a
+          className="photo-viewer__button"
+          href={downloadUrl(photo.id)}
+          download
+          aria-label="Download photo"
+          title="Download photo"
+        >
+          <Download size={22} />
+        </a>
         <button
           type="button"
-          className="past-event-lightbox-nav past-event-lightbox-nav--left"
-          onClick={handlePrev}
-          aria-label="Previous image"
+          className="photo-viewer__button"
+          onClick={onClose}
+          aria-label="Close"
+          title="Close"
         >
-          &#8249;
+          <X size={26} />
         </button>
-      )}
-
-      {!isLast && (
-        <button
-          type="button"
-          className="past-event-lightbox-nav past-event-lightbox-nav--right"
-          onClick={handleNext}
-          aria-label="Next image"
-        >
-          &#8250;
-        </button>
-      )}
-
-      <div className="past-event-lightbox-stage">
-        <div className="past-event-lightbox-viewport">
-          <div
-            className="past-event-lightbox-track"
-            style={{
-              transform: `translateX(calc(50vw - ((var(--lightbox-slide-width) + var(--lightbox-gap)) / 2) - (${activeIndex} * (var(--lightbox-slide-width) + var(--lightbox-gap)))))`,
-            }}
-          >
-            {images.map((img, index) => {
-              const isActive = index === activeIndex;
-
-              return (
-                <div
-                  key={img._id || img.id || index}
-                  className={`past-event-lightbox-slide ${
-                    isActive ? "past-event-lightbox-slide--active" : ""
-                  }`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!isActive) {
-                      onSelectIndex(index);
-                    }
-                  }}
-                >
-                  <div className="past-event-lightbox-frame">
-                    <img
-                      src={img.signedUrl}
-                      alt={img.originalName || `Event photo ${index + 1}`}
-                      className="past-event-lightbox-image"
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
       </div>
-    </div>
+
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            className="photo-viewer__button photo-viewer__previous"
+            onClick={(e) => {
+              e.stopPropagation();
+              step(-1);
+            }}
+            aria-label="Previous photo"
+          >
+            <ChevronLeft size={28} />
+          </button>
+          <button
+            type="button"
+            className="photo-viewer__button photo-viewer__next"
+            onClick={(e) => {
+              e.stopPropagation();
+              step(1);
+            }}
+            aria-label="Next photo"
+          >
+            <ChevronRight size={28} />
+          </button>
+        </>
+      )}
+
+      <p className="photo-viewer__count">
+        {activeIndex + 1} of {count}
+      </p>
+    </div>,
+    document.body
   );
-};
+}

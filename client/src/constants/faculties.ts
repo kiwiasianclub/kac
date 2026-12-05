@@ -7,4 +7,5 @@ export const FACULTIES = [
   "Law",
   "Medical and Health Sciences",
   "Science",
+  "Other",
 ];

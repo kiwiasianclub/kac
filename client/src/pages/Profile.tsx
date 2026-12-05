@@ -21,7 +21,7 @@ const Profile = () => {
             pageKey="mascot-bg"
             fallbackSrc={kacoSilhouette}
             alt="Profile Background"
-            style={{ width: "100vw", height: "auto" }}
+            style={{ width: "100vw", height: "auto", transform: "scaleX(-1)" }}
             editable={false}
           />
         </div>

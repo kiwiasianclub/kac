@@ -96,11 +96,13 @@ export default function DataTable<TData extends object>({
       case "email":
         return "w-[19%]";
       case "studentStudy":
-        return "w-[24%]";
+        return "w-[19%]";
       case "faculties":
-        return "w-[15%]";
+        return "w-[12%]";
+      case "signedUpBy":
+        return "w-[11%]";
       case "latestMembershipYear":
-        return "w-[13%]";
+        return "w-[10%]";
       case "actions":
         return "w-[12%]";
       case "message":

@@ -33,6 +33,7 @@ const SponsorCard = ({
     <div style={{ width: "100%", textAlign: "center" }}>
       {/* THE CARD - just the image */}
       <div
+        data-c="sponsor-card"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         style={{
@@ -54,12 +55,8 @@ const SponsorCard = ({
           key={imageVersion}
           pageKey={pageKey}
           alt={name}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "contain",
-            borderRadius: "0.5rem",
-          }}
+          className="logo-fit"
+          style={{ borderRadius: "0.5rem" }}
           editable={false}
         />
         {role === "admin" && onEdit && (
@@ -100,13 +97,14 @@ const SponsorCard = ({
         {/* DARK
          BLUE OVERLAY ON HOVER */}
         <div
+          data-c="sponsor-hover"
           style={{
             position: "absolute",
             inset: 0,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: "1.5rem",
+            padding: "0.35rem",
             backgroundColor: hovered ? "rgba(11, 45, 74, 0.85)" : "transparent",
             transition: "background-color 0.3s, opacity 0.3s",
             opacity: hovered ? 1 : 0,
@@ -115,7 +113,11 @@ const SponsorCard = ({
           <p
             style={{
               color: "#ffffff",
-              fontSize: "0.85rem",
+              fontSize: "clamp(0.58rem, 2.5vw, 0.75rem)",
+              lineHeight: 1.25,
+              whiteSpace: "pre-line",
+              maxHeight: "100%",
+              overflowY: "auto",
               fontWeight: "bold",
               textAlign: "center",
               fontFamily: "Alan Sans, sans-serif",
@@ -129,6 +131,7 @@ const SponsorCard = ({
       {/* NAME - outside the card */}
       {compact ? null : (
         <h3
+          data-c="sponsor-name"
           style={{
             fontWeight: "normal",
             marginTop: "0.75rem",
@@ -137,7 +140,11 @@ const SponsorCard = ({
           }}
           className="text-[0.8rem] sm:text-[1rem]"
         >
-          {name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+          {/* Names typed all in lower case are capitalised; others (BBQ,
+              Sal's) are shown as written. */}
+          {name === name.toLowerCase()
+            ? name.replace(/(^|\s)\w/g, (c) => c.toUpperCase())
+            : name}
         </h3>
       )}
     </div>

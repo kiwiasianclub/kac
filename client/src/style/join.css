@@ -1,0 +1,373 @@
+.join-page {
+  min-height: 100vh;
+  background: var(--color-yellow-light);
+  padding-bottom: 64px;
+}
+
+/* Banner */
+.join-banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 300px;
+  padding: 64px 20px 80px;
+  text-align: center;
+  background: var(--color-blue-medium);
+  border-radius: 0 0 40px 40px;
+}
+
+.join-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: clamp(2.75rem, 9vw, 5.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--color-yellow-light);
+}
+
+.join-subtitle {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: var(--font-alan-sans);
+  font-size: clamp(1rem, 2.5vw, 1.25rem);
+  color: var(--color-yellow-light);
+}
+
+.join-home {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-family: var(--font-alan-sans);
+  color: var(--color-yellow-light);
+}
+
+/* Card */
+.join-card {
+  position: relative;
+  z-index: 2;
+  width: calc(100% - 24px);
+  max-width: 780px;
+  margin: -40px auto 0;
+  padding: 40px;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: 0 10px 30px rgba(11, 45, 74, 0.08);
+  font-family: var(--font-alan-sans);
+  color: var(--color-blue-medium);
+}
+
+.join-card p {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.join-form {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.join-heading {
+  margin: 0 0 18px;
+  padding-bottom: 6px;
+  font-family: var(--font-sans);
+  font-size: 1.35rem;
+  font-weight: 700;
+  border-bottom: 3px solid var(--color-yellow-dark);
+}
+
+.join-grid,
+.join-card-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 16px;
+}
+
+.join-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.join-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.join-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.join-required {
+  padding: 1px 6px;
+  font-size: 0.7rem;
+  font-weight: 400;
+  background: var(--color-blue-medium);
+  color: #fff;
+  border-radius: 5px;
+}
+
+.join-field .join-hint {
+  font-size: 0.8rem;
+  color: var(--color-grey-medium);
+}
+
+/* Inputs. 16px text stops iPhones zooming in when a box is tapped. */
+.join-control {
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font-family: var(--font-alan-sans);
+  font-size: 16px;
+  color: var(--color-blue-medium);
+  background: #fff;
+  border: 1px solid #cbd5e0;
+  border-radius: 10px;
+  outline: none;
+}
+
+.join-control::placeholder {
+  color: #8a9bab;
+}
+
+.join-control:focus,
+.join-control:focus-visible,
+.join-control.is-open,
+.join-stripe:focus-within {
+  border-color: var(--color-blue-medium);
+  box-shadow: 0 0 0 3px rgba(242, 183, 25, 0.45);
+}
+
+.join-control[readonly] {
+  background: #f1f4f7;
+  color: var(--color-grey-medium);
+}
+
+.join-stripe {
+  padding-top: 13px;
+}
+
+.join-field.has-error .join-control,
+.join-card-box.has-error {
+  border-color: #c53030;
+}
+
+.join-card .join-error {
+  font-size: 0.85rem;
+  color: #c53030;
+}
+
+.join-card-box {
+  padding: 16px;
+  border: 1px solid #cbd5e0;
+  border-radius: 14px;
+}
+
+.join-card-box[hidden] {
+  display: none;
+}
+
+/* Dropdowns */
+.join-dropdown {
+  position: relative;
+}
+
+.join-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.join-dropdown-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.join-dropdown-value svg {
+  flex-shrink: 0;
+}
+
+.join-dropdown-value span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.join-dropdown-placeholder {
+  color: #8a9bab;
+}
+
+.join-chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.is-open .join-chevron {
+  transform: rotate(180deg);
+}
+
+.join-dropdown-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #d7dee6;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(11, 45, 74, 0.16);
+}
+
+.join-dropdown-list.opens-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.join-dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.join-dropdown-option svg {
+  flex-shrink: 0;
+}
+
+.join-dropdown-option.is-active {
+  background: var(--color-yellow-light);
+}
+
+.join-dropdown-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.join-dropdown-text small {
+  font-size: 0.75rem;
+  color: var(--color-grey-medium);
+}
+
+/* Messages and button */
+.join-card .join-paid,
+.join-card .join-alert {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+
+.join-card .join-paid {
+  margin-bottom: 16px;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.join-card .join-alert {
+  background: #fff5f5;
+  color: #c53030;
+}
+
+.join-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 12px 24px;
+  font-family: var(--font-alan-sans);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-yellow-light);
+  background: var(--color-blue-medium);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.join-submit:hover {
+  color: #fff;
+  background: var(--color-blue-light);
+}
+
+.join-submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.join-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.join-success .join-submit {
+  max-width: 320px;
+}
+
+.join-success-link {
+  overflow-wrap: anywhere;
+}
+
+.join-success-link a {
+  text-decoration: underline;
+}
+
+.join-note {
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .join-banner {
+    min-height: 230px;
+    border-radius: 0 0 28px 28px;
+  }
+
+  .join-card {
+    padding: 24px 16px;
+    border-radius: 18px;
+  }
+
+  .join-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

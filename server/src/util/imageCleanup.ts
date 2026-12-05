@@ -1,6 +1,5 @@
-import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { Image } from "../model/image";
-import { s3Client } from "../config/aws";
+import { deleteImageFiles } from "./imageCopies";
 
 // Deletes every image stored under a given tag from S3 and Mongo.
 // Returns how many S3 deletions failed; those Mongo records are kept so a retry can clean them up later.
@@ -11,12 +10,7 @@ export const deleteImagesByTag = async (tag: string): Promise<number> => {
 
   for (const image of images) {
     try {
-      await s3Client.send(
-        new DeleteObjectCommand({
-          Bucket: image.bucket,
-          Key: image.s3Key,
-        })
-      );
+      await deleteImageFiles(image);
       deletedImageIds.push(image._id);
     } catch (error) {
       failedDeletes += 1;

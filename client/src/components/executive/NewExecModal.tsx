@@ -96,6 +96,7 @@ export default function Modal({ onCreated }: Readonly<ModalProps>) {
             onClose={closeModal}
             onSubmit={handleSubmit}
             onImageChange={setImageFile}
+            imageFile={imageFile}
             isSubmitting={isSubmitting}
           />
         </div>

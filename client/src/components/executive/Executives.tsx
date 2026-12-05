@@ -12,8 +12,7 @@ import api from "../../api";
 import { ImageBlock } from "../image_block/ImageBlock";
 import execPlaceholder from "../../images/exec-placeholder.png";
 
-import { getContent, updateContent } from "../../api/contentApi";
-import PastExecsEditor from "./PastExecsEditor";
+import { photoPositionStyle } from "../../util/photoPosition";
 
 interface Executive {
   id: string;
@@ -31,6 +30,9 @@ interface Executive {
   greenFlag: string;
   redFlag: string;
   emojis: string;
+  imageX?: number;
+  imageY?: number;
+  imageZoom?: number;
 }
 
 interface RoleGroup {
@@ -77,7 +79,6 @@ const Executives = () => {
   const [selectedExec, setSelectedExec] = useState<Executive | null>(null);
   const [editingExec, setEditingExec] = useState<Executive | null>(null);
   const [imageVersion, setImageVersion] = useState(0);
-  const [pastExecsContent, setPastExecsContent] = useState("");
 
   const loadExecs = async () => {
     try {
@@ -94,25 +95,6 @@ const Executives = () => {
   useEffect(() => {
     loadExecs();
   }, []);
-
-  const PAST_EXECS_CONTENT_ID = "past-execs";
-
-  useEffect(() => {
-    async function loadPastExecsContent() {
-      try {
-        const data = await getContent(PAST_EXECS_CONTENT_ID);
-        setPastExecsContent(data.content ?? "");
-      } catch (error) {
-        console.error("Error fetching past executives content:", error);
-      }
-    }
-
-    void loadPastExecsContent();
-  }, []);
-
-  const savePastExecsContent = async () => {
-    await updateContent(PAST_EXECS_CONTENT_ID, pastExecsContent);
-  };
 
   const groupedExecs = useMemo(() => {
     if (!execs) return [] as Array<[RoleGroup, Executive[]]>;
@@ -185,6 +167,9 @@ const Executives = () => {
                 imageURL={exec.imageURL}
                 displayName={exec.displayName}
                 execRole={exec.execRole}
+                imageX={exec.imageX}
+                imageY={exec.imageY}
+                imageZoom={exec.imageZoom}
                 onDelete={loadExecs}
                 onOpen={() => setSelectedExec(exec)}
                 onEdit={() => setEditingExec(exec)}
@@ -217,7 +202,8 @@ const Executives = () => {
                 pageKey={selectedExec.imageURL}
                 alt={selectedExec.displayName}
                 fallbackSrc={execPlaceholder}
-                className="exec-preview-dialog__image"
+                className="exec-preview-dialog__image exec-photo"
+                style={photoPositionStyle(selectedExec)}
                 editable={false}
                 onImageUpdated={() => setImageVersion((version) => version + 1)}
               />
@@ -280,12 +266,6 @@ const Executives = () => {
       )}
 
       <NewExecModal onCreated={loadExecs} />
-
-      <PastExecsEditor
-        content={pastExecsContent}
-        onChange={setPastExecsContent}
-        onSave={savePastExecsContent}
-      />
     </div>
   );
 };
