@@ -13,6 +13,7 @@ export interface Member {
   mobileNumber: string;
   pronouns?: string;
   gender?: string;
+  cardNumber?: string;
   physicalCard?: string;
   signUpMethod?: string;
   signedUpBy?: string;

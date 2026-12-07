@@ -24,7 +24,24 @@ export const YEARS_OF_STUDY = [
   { value: "6", label: "Postgraduate" },
 ];
 
+export const IN_PERSON = "In-person";
+export const ONLINE = "Online";
+
+// What the join page offers.
+export const SIGN_UP_CHOICES = [
+  {
+    value: IN_PERSON,
+    label: IN_PERSON,
+    hint: "At O'Week stalls, events or with an exec",
+  },
+  { value: ONLINE, label: ONLINE },
+];
+
+// Everything a member can have, for the admin charts (older members used
+// the old answers).
 export const SIGN_UP_METHODS = [
+  IN_PERSON,
+  ONLINE,
   "Clubs Expo / O-Week",
   "Social Media / Online",
   "Friend / Word of Mouth",

@@ -13,7 +13,8 @@ const userSchema = new Schema(
     mobileNumber: { type: String, required: true },
     pronouns: { type: String, required: false }, // old sign-ups only
     gender: { type: String, required: false },
-    physicalCard: { type: String, required: false },
+    physicalCard: { type: String, required: false }, // old sign-ups only
+    cardNumber: { type: String, required: false },
     signUpMethod: { type: String, required: false },
     signedUpBy: { type: String, required: false },
     university: { type: String, required: false },

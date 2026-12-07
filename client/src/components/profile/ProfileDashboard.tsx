@@ -35,7 +35,7 @@ type CurrentMember = {
   university?: string;
   upi?: string;
   yearOfStudy?: number;
-  physicalCard?: string;
+  cardNumber?: string;
   signUpMethod?: string;
   signedUpBy?: string;
 };
@@ -52,7 +52,7 @@ type ProfileForm = {
   university: string;
   upi: string;
   yearOfStudy: string;
-  physicalCard: string;
+  cardNumber: string;
   signUpMethod: string;
   signedUpBy: string;
 };
@@ -71,7 +71,7 @@ const emptyProfileForm: ProfileForm = {
   university: "",
   upi: "",
   yearOfStudy: "",
-  physicalCard: "",
+  cardNumber: "",
   signUpMethod: "",
   signedUpBy: "",
 };
@@ -104,7 +104,7 @@ const createProfileForm = (currentUser: CurrentMember): ProfileForm => ({
   university: currentUser.university ?? "",
   upi: currentUser.upi ?? "",
   yearOfStudy: String(currentUser.yearOfStudy ?? ""),
-  physicalCard: currentUser.physicalCard ?? "",
+  cardNumber: currentUser.cardNumber ?? "",
   signUpMethod: currentUser.signUpMethod ?? "",
   signedUpBy: currentUser.signedUpBy ?? "",
 });
@@ -324,7 +324,10 @@ export default function ProfileDashboard({
   return (
     <main className="min-w-0">
       {activeSection === "profile" && (
-        <section data-c="profile-card" className="rounded-[1.35rem] bg-white px-5 py-8 shadow-[6px_6px_0_var(--color-yellow-medium)] sm:px-12 sm:py-10 lg:min-h-[36.5rem]">
+        <section
+          data-c="profile-card"
+          className="rounded-[1.35rem] bg-white px-5 py-8 shadow-[6px_6px_0_var(--color-yellow-medium)] sm:px-12 sm:py-10 lg:min-h-[36.5rem]"
+        >
           <h2 className="mb-9 mt-0 font-sans text-2xl font-bold text-blue-medium">
             My Details
           </h2>
@@ -424,14 +427,6 @@ export default function ProfileDashboard({
               <h3 className="join-heading">Membership</h3>
               <div className="join-grid">
                 <FormField
-                  name="physicalCard"
-                  label="Do you have a physical KAC card?"
-                  required={false}
-                  full
-                >
-                  {answer("physicalCard")}
-                </FormField>
-                <FormField
                   name="signUpMethod"
                   label="How did you sign up?"
                   required={false}
@@ -445,6 +440,15 @@ export default function ProfileDashboard({
                 >
                   {answer("signedUpBy")}
                 </FormField>
+                {form.cardNumber && (
+                  <FormField
+                    name="cardNumber"
+                    label="Physical KAC card number"
+                    required={false}
+                  >
+                    {answer("cardNumber")}
+                  </FormField>
+                )}
                 <FormField
                   name="memberSince"
                   label="Member Since"
@@ -524,7 +528,10 @@ export default function ProfileDashboard({
           );
 
           return (
-            <section data-c="profile-card" className="rounded-[1.35rem] bg-white px-8 py-10 shadow-[6px_6px_0_var(--color-yellow-medium)] sm:px-12 lg:min-h-[31rem]">
+            <section
+              data-c="profile-card"
+              className="rounded-[1.35rem] bg-white px-8 py-10 shadow-[6px_6px_0_var(--color-yellow-medium)] sm:px-12 lg:min-h-[31rem]"
+            >
               <h2 className="mb-9 mt-0 font-sans text-2xl font-bold text-blue-medium">
                 Events I have attended
               </h2>

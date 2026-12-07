@@ -30,14 +30,16 @@ ARG VITE_SERVER_URL
 
 ENV BACKEND_URL=${VITE_SERVER_URL}
 
-# Site lock: off by default. Turn it on with Fly secrets (see LOCK.md).
-ENV SITE_LOCK=off
-ENV LOCK_USERS=
+# Site lock: off by default. Turn it on with a Fly secret (see LOCK.md).
+ENV SITE_KEY=off
 
 # Copy the build files from the builder stage to the Nginx web directory
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/templates/default.conf.template
-COPY lock-users.template /etc/nginx/templates/lock-users.template
+
+# Make sure nginx can read every file, whatever permissions they had on the
+# computer the app was built from.
+RUN chmod -R a+rX /usr/share/nginx/html
 
 # Expose port 80
 EXPOSE 80

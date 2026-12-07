@@ -15,7 +15,12 @@ import { useAuth } from "../auth/useAuth";
 import api from "../api/index";
 import { getCurrentDigitalCardLink } from "../api/digitalCardApi";
 import { getMembershipPrice } from "../api/membershipPriceApi";
-import { NO_EXEC, SIGN_UP_METHODS } from "../constants/signup";
+import {
+  IN_PERSON,
+  NO_EXEC,
+  ONLINE,
+  SIGN_UP_CHOICES,
+} from "../constants/signup";
 import {
   filterMemberFieldInput,
   normalizeMemberProfile,
@@ -30,7 +35,6 @@ import {
   GENDER_OPTIONS,
   UNIVERSITY_OPTIONS,
   YEAR_OPTIONS,
-  toOptions,
 } from "../components/join/options";
 import "../style/common.css";
 import "../style/join.css";
@@ -51,9 +55,9 @@ const emptyForm = {
   upi: "",
   faculty: "",
   yearOfStudy: "",
-  physicalCard: "",
   signUpMethod: "",
   signedUpBy: "",
+  cardNumber: "",
 };
 
 type Field = keyof typeof emptyForm | "card";
@@ -70,9 +74,9 @@ const FIELD_ORDER: Field[] = [
   "upi",
   "faculty",
   "yearOfStudy",
-  "physicalCard",
   "signUpMethod",
   "signedUpBy",
+  "cardNumber",
   "card",
 ];
 
@@ -274,9 +278,14 @@ const SignUpForm = () => {
       if (!form.faculty) found.faculty = "Select your faculty.";
       if (!form.yearOfStudy) found.yearOfStudy = "Select your year of study.";
     }
-    if (!form.physicalCard) found.physicalCard = "Select yes or no.";
     if (!form.signUpMethod) found.signUpMethod = "Select one.";
     if (!form.signedUpBy) found.signedUpBy = "Select one.";
+    if (
+      form.signUpMethod === IN_PERSON &&
+      !/^\d{1,20}$/.test(form.cardNumber)
+    ) {
+      found.cardNumber = "Enter the number on your physical KAC card.";
+    }
 
     const { number, expiry, cvc } = cardComplete;
     if (!paidIntentId && !(number && expiry && cvc)) {
@@ -323,9 +332,11 @@ const SignUpForm = () => {
       studentId: profile.studentId,
       upi: profile.upi,
       ...(isStudent ? { yearOfStudy: Number(profile.yearOfStudy) } : {}),
-      physicalCard: form.physicalCard,
       signUpMethod: form.signUpMethod,
       signedUpBy: form.signedUpBy,
+      ...(form.signUpMethod === IN_PERSON
+        ? { cardNumber: form.cardNumber }
+        : {}),
     };
   };
 
@@ -615,18 +626,6 @@ const SignUpForm = () => {
           <h2 className="join-heading">Membership</h2>
           <div className="join-grid">
             <FormField
-              name="physicalCard"
-              label="Do you have a physical KAC card?"
-              error={errors.physicalCard}
-              full
-            >
-              {dropdown(
-                "physicalCard",
-                "Select yes or no",
-                toOptions(["Yes", "No"])
-              )}
-            </FormField>
-            <FormField
               name="signUpMethod"
               label="How did you sign up?"
               error={errors.signUpMethod}
@@ -634,7 +633,7 @@ const SignUpForm = () => {
               {dropdown(
                 "signUpMethod",
                 "Select what fits best",
-                toOptions(SIGN_UP_METHODS)
+                SIGN_UP_CHOICES
               )}
             </FormField>
             <FormField
@@ -644,6 +643,43 @@ const SignUpForm = () => {
             >
               {dropdown("signedUpBy", "Select an exec", execOptions)}
             </FormField>
+            {form.signUpMethod === IN_PERSON && (
+              <FormField
+                name="cardNumber"
+                label="Enter your physical KAC card number"
+                error={errors.cardNumber}
+                full
+              >
+                {textInput("cardNumber", {
+                  placeholder: "Card number",
+                  inputMode: "numeric",
+                  pattern: "[0-9]*",
+                  autoComplete: "off",
+                })}
+              </FormField>
+            )}
+            {form.signUpMethod === ONLINE && (
+              <div className="join-notice is-full" data-field="cardNotice">
+                <h3>Pick Up Your KAC Card!</h3>
+                <p>
+                  If you haven't received a physical KAC membership card make
+                  sure to keep an eye on our Instagram when we announce when our
+                  next card collection day is. Typically happens every
+                  fortnight.
+                </p>
+                <p>
+                  💛👉{" "}
+                  <a
+                    href="https://www.instagram.com/kiwiasianclub/"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Our Instagram Page Here!
+                  </a>{" "}
+                  👈💛
+                </p>
+              </div>
+            )}
           </div>
         </section>
 

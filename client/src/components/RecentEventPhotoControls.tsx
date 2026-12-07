@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from "react";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ArrowUpDown, ImagePlus, Trash2 } from "lucide-react";
 import { postImage } from "../api/imageApi";
 import { shrinkPhoto } from "../util/shrinkPhoto";
 import { MIN_SLIDES } from "../util/homeSlides";
@@ -10,13 +10,15 @@ interface Props {
   count: number;
   onAdded: (pageKeys: string[]) => Promise<void>;
   onRemove: () => Promise<void>;
+  onReorder: () => void;
 }
 
-// Admin-only buttons for adding and removing carousel photos.
+// Admin-only buttons for adding, removing and reordering carousel photos.
 export default function RecentEventPhotoControls({
   count,
   onAdded,
   onRemove,
+  onReorder,
 }: Readonly<Props>) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState("");
@@ -100,6 +102,15 @@ export default function RecentEventPhotoControls({
         >
           <Trash2 size={16} />
           Remove middle photo
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={Boolean(busy) || count < 2}
+          onClick={onReorder}
+        >
+          <ArrowUpDown size={16} />
+          Reorder photos
         </button>
       </div>
       <input

@@ -1,0 +1,57 @@
+.sortable-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.sortable-controls .sortable-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px !important;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(11, 45, 74, 0.2);
+  border-radius: 8px;
+  background: #fff !important;
+  color: #0b2d4a;
+  cursor: pointer;
+}
+
+.sortable-controls .sortable-arrow:hover:not(:disabled) {
+  background: #faf3d1 !important;
+}
+
+.sortable-controls .sortable-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sortable-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: #0b2d4a;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.sortable-grip:active {
+  cursor: grabbing;
+}
+
+.sortable-row.is-dragging {
+  opacity: 0.45;
+}
+
+.sortable-row.drop-before {
+  box-shadow: 0 -3px 0 0 #f2b719;
+}
+
+.sortable-row.drop-after {
+  box-shadow: 0 3px 0 0 #f2b719;
+}

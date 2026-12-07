@@ -16,10 +16,12 @@ const CHOICE_FIELDS = {
     label: "Gender",
     options: ["Male", "Female", "Non-binary", "Other", "Prefer not to say"],
   },
-  physicalCard: { label: "Physical KAC Card", options: ["Yes", "No"] },
   signUpMethod: {
     label: "Sign Up Method",
     options: [
+      "In-person",
+      "Online",
+      // Answers from the old sign-up form, still on older members.
       "Clubs Expo / O-Week",
       "Social Media / Online",
       "Friend / Word of Mouth",
@@ -38,11 +40,11 @@ type UserValidationOptions = {
 };
 
 type ValidatedUserFields = Partial<{
+  cardNumber: string;
   email: string;
   faculties: string[];
   firstName: string;
   gender: string;
-  physicalCard: string;
   signedUpBy: string;
   signUpMethod: string;
   lastName: string;
@@ -367,6 +369,21 @@ export const validateUserInput = (
     values.signedUpBy = signedUpBy;
   } else if (requireAll) {
     errors.push("Signed up by exec is required.");
+  }
+
+  // The number on the physical KAC card. Only asked of people who signed up
+  // in person; online sign-ups collect their card later.
+  const cardNumber =
+    typeof input.cardNumber === "string" ? input.cardNumber.trim() : "";
+  const inPerson = input.signUpMethod === "In-person";
+  if (cardNumber && (inPerson || !requireAll)) {
+    if (!/^\d{1,20}$/.test(cardNumber)) {
+      errors.push("KAC card number can only contain numbers (up to 20).");
+    } else {
+      values.cardNumber = cardNumber;
+    }
+  } else if (!cardNumber && requireAll && inPerson) {
+    errors.push("KAC card number is required.");
   }
 
   if (options.allowYearOfStudy || options.requireYearOfStudy) {

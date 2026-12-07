@@ -194,7 +194,7 @@ export const createUser = async (req: Request, res: Response) => {
       lastName: validation.values.lastName!,
       mobileNumber: validation.values.mobileNumber!,
       gender: validation.values.gender,
-      physicalCard: validation.values.physicalCard,
+      cardNumber: validation.values.cardNumber,
       signUpMethod: validation.values.signUpMethod,
       signedUpBy: validation.values.signedUpBy,
       university: validation.values.university!,

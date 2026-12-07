@@ -21,6 +21,7 @@ import {
   RECENT_EVENT_TITLES_CONTENT_ID,
 } from "../constants/content";
 import RecentEventPhotoControls from "../components/RecentEventPhotoControls";
+import ReorderSlidesDialog from "../components/ReorderSlidesDialog";
 import { EVENT_PAGE_KEYS, parseSlideKeys } from "../util/homeSlides";
 import { pickRandomSponsors, type Sponsor } from "../util/sponsors";
 import { WhatWeDoText } from "../components/WhatWeDoText";
@@ -77,6 +78,7 @@ const Home = () => {
   // Until the saved list has loaded, editing it could overwrite it.
   const [slidesLoaded, setSlidesLoaded] = useState(false);
   const [focusSlide, setFocusSlide] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
   const centreSlide = useRef(EVENT_PAGE_KEYS[0]);
   const rememberCentre = useCallback((pageKey: string) => {
     centreSlide.current = pageKey;
@@ -388,8 +390,19 @@ const Home = () => {
                 );
                 return saveSlides(keys, null);
               }}
+              onReorder={() => setReordering(true)}
             />
           </div>
+        )}
+
+        {role === "admin" && reordering && (
+          <ReorderSlidesDialog
+            keys={slideKeys}
+            titles={eventTitles}
+            onClose={() => setReordering(false)}
+            // Stay on the photo that is in the middle now.
+            onSave={(keys) => saveSlides(keys, centreSlide.current)}
+          />
         )}
 
         <div className="mobile-shell relative pt-10 text-center text-xl lg:hidden">

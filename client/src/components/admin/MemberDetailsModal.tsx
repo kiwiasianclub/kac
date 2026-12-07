@@ -369,7 +369,11 @@ export default function MemberDetailsModal({
                 {[
                   ["Signed up by", member.signedUpBy],
                   ["How they signed up", member.signUpMethod],
-                  ["Has physical card", member.physicalCard],
+                  ["KAC card number", member.cardNumber],
+                  // Only members from the old form have this answer.
+                  ...(member.physicalCard
+                    ? [["Has physical card (old form)", member.physicalCard]]
+                    : []),
                 ].map(([label, value]) => (
                   <label className="grid gap-1" key={label}>
                     <span className={labelClass}>{label}</span>

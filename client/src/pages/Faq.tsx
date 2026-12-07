@@ -14,6 +14,8 @@ import {
 import mockFaqs from "../placeholders/faqs.json";
 import { useAuth } from "../auth/useAuth";
 import PageTitle from "../components/PageTitle";
+import SortableList from "../components/SortableList";
+import { indexAfterMove } from "../util/reorder";
 import { renderAnswerHtml } from "../util/htmlFormat";
 
 interface Faq {
@@ -167,6 +169,27 @@ const Faq = () => {
     }
   };
 
+  const handleReorder = async (next: Faq[], from: number, to: number) => {
+    const previous = faqs;
+    setFaqs(next);
+    // Open answers follow their question to its new place.
+    setOpenIndexes((current) =>
+      current.map((index) => indexAfterMove(index, from, to))
+    );
+
+    setIsSaving(true);
+    try {
+      await saveFaqs(next);
+      toast.success("FAQ order saved.");
+    } catch {
+      setFaqs(previous);
+      setOpenIndexes([]);
+      toast.error("Failed to save the new order.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleDelete = async (index: number) => {
     const nextFaqs = faqs.filter((_, faqIndex) => faqIndex !== index);
 
@@ -246,53 +269,24 @@ const Faq = () => {
         </section>
       ) : null}
       <section className="faq-list" aria-label="Frequently asked questions">
-        {faqs.map((item, index) => {
-          const isOpen = openIndexes.includes(index);
-          const answerId = `faq-answer-${index}`;
+        <SortableList
+          items={faqs}
+          getKey={(_, index) => String(index)}
+          onReorder={handleReorder}
+          disabled={!isAdmin || isSaving || editingIndex !== null}
+          renderItem={(item, index, { rowProps, controls }) => {
+            const isOpen = openIndexes.includes(index);
+            const answerId = `faq-answer-${index}`;
 
-          return (
-            <article className="faq-item" key={index}>
-              <div className="faq-item-trigger">
-                <button
-                  className="faq-item-toggle"
-                  type="button"
-                  aria-expanded={isOpen}
-                  aria-controls={answerId}
-                  onClick={() =>
-                    setOpenIndexes((current) =>
-                      isOpen
-                        ? current.filter((item) => item != index)
-                        : [...current, index]
-                    )
-                  }
-                >
-                  <span className="faq-item-question">{item.question}</span>
-                </button>
-                <span className="faq-item-right-controls">
-                  {isAdmin ? (
-                    <span className="faq-item-admin-actions">
-                      <button
-                        className="faq-item-admin-button"
-                        type="button"
-                        onClick={() => handleStartEdit(index)}
-                        disabled={isSaving}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="faq-item-admin-button faq-item-admin-button-delete"
-                        type="button"
-                        onClick={() => handleDelete(index)}
-                        disabled={isSaving}
-                      >
-                        Delete
-                      </button>
-                    </span>
-                  ) : null}
+            return (
+              <article
+                {...rowProps}
+                className={`faq-item ${rowProps.className}`}
+              >
+                <div className="faq-item-trigger">
                   <button
-                    className="faq-item-icon-button"
+                    className="faq-item-toggle"
                     type="button"
-                    aria-label={isOpen ? "Collapse answer" : "Expand answer"}
                     aria-expanded={isOpen}
                     aria-controls={answerId}
                     onClick={() =>
@@ -303,26 +297,65 @@ const Faq = () => {
                       )
                     }
                   >
-                    {isOpen ? (
-                      <ChevronUp aria-hidden="true" />
-                    ) : (
-                      <ChevronDown aria-hidden="true" />
-                    )}
+                    <span className="faq-item-question">{item.question}</span>
                   </button>
-                </span>
-              </div>
-              {isOpen ? (
-                <div
-                  className="faq-item-answer"
-                  id={answerId}
-                  dangerouslySetInnerHTML={{
-                    __html: renderAnswerHtml(item.answer),
-                  }}
-                />
-              ) : null}
-            </article>
-          );
-        })}
+                  <span className="faq-item-right-controls">
+                    {isAdmin ? controls : null}
+                    {isAdmin ? (
+                      <span className="faq-item-admin-actions">
+                        <button
+                          className="faq-item-admin-button"
+                          type="button"
+                          onClick={() => handleStartEdit(index)}
+                          disabled={isSaving}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="faq-item-admin-button faq-item-admin-button-delete"
+                          type="button"
+                          onClick={() => handleDelete(index)}
+                          disabled={isSaving}
+                        >
+                          Delete
+                        </button>
+                      </span>
+                    ) : null}
+                    <button
+                      className="faq-item-icon-button"
+                      type="button"
+                      aria-label={isOpen ? "Collapse answer" : "Expand answer"}
+                      aria-expanded={isOpen}
+                      aria-controls={answerId}
+                      onClick={() =>
+                        setOpenIndexes((current) =>
+                          isOpen
+                            ? current.filter((item) => item != index)
+                            : [...current, index]
+                        )
+                      }
+                    >
+                      {isOpen ? (
+                        <ChevronUp aria-hidden="true" />
+                      ) : (
+                        <ChevronDown aria-hidden="true" />
+                      )}
+                    </button>
+                  </span>
+                </div>
+                {isOpen ? (
+                  <div
+                    className="faq-item-answer"
+                    id={answerId}
+                    dangerouslySetInnerHTML={{
+                      __html: renderAnswerHtml(item.answer),
+                    }}
+                  />
+                ) : null}
+              </article>
+            );
+          }}
+        />
       </section>
     </div>
   );

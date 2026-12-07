@@ -108,6 +108,37 @@
   grid-column: 1 / -1;
 }
 
+.join-notice {
+  grid-column: 1 / -1;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--color-yellow-light);
+  border: 2px solid var(--color-yellow-dark);
+  color: var(--color-blue-medium);
+}
+
+.join-notice h3 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.join-notice p {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.join-notice p:last-child {
+  margin-bottom: 0;
+}
+
+.join-notice a {
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+}
+
 .join-label {
   display: flex;
   flex-wrap: wrap;

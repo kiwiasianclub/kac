@@ -1,6 +1,7 @@
 import { FACULTIES } from "../constants/faculties";
 
 export const MEMBER_FIELD_LIMITS = {
+  cardNumber: 20,
   email: 254,
   firstName: 60,
   lastName: 60,
@@ -62,6 +63,7 @@ const SAFE_NAME = /^[\p{L}\p{M} '’-]+$/u;
 const SAFE_ID = /^[A-Za-z0-9]+$/;
 const SIMPLE_EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const NUMERIC_FIELDS = new Set<string>([
+  "cardNumber",
   "latestMembershipYear",
   "mobileNumber",
   "studentId",

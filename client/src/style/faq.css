@@ -244,3 +244,21 @@
     padding-right: 1rem;
   }
 }
+
+/* Admin rows have extra buttons, so on narrow screens they get their own line. */
+@media (max-width: 700px) {
+  .faq-item-trigger:has(.sortable-controls) {
+    flex-wrap: wrap;
+    row-gap: 0.4rem;
+    padding-bottom: 1rem;
+  }
+
+  .faq-item-trigger:has(.sortable-controls) .faq-item-toggle {
+    flex: 1 1 100%;
+  }
+
+  .faq-item-trigger:has(.sortable-controls) .faq-item-right-controls {
+    justify-content: space-between;
+    width: 100%;
+  }
+}
