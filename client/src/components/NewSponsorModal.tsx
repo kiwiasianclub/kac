@@ -5,23 +5,29 @@ import { useAuth } from "../auth/useAuth";
 import { createSponsor, deleteSponsor } from "../api/sponsorsApi";
 import { postImage, saveImagePosition } from "../api/imageApi";
 import { defaultPositionValues } from "../util/photoPosition";
-import { sponsorPageKey } from "../util/sponsors";
+import { sponsorPageKey, type Sponsor } from "../util/sponsors";
+import { readSponsorForm } from "../util/sponsorForm";
 import SponsorFormModal, {
   emptySponsorFormValues,
   type SponsorFormValues,
 } from "./SponsorFormModal";
 
 interface ModalProps {
+  sponsors: Sponsor[];
   onCreated?: () => void;
 }
 
-export default function NewSponsorModal({ onCreated }: Readonly<ModalProps>) {
+export default function NewSponsorModal({
+  sponsors,
+  onCreated,
+}: Readonly<ModalProps>) {
   const { role } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [form, setForm] = useState<SponsorFormValues>(emptySponsorFormValues);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [position, setPosition] = useState(defaultPositionValues);
+  const [error, setError] = useState("");
 
   const closeModal = (): void => {
     if (isSubmitting) return;
@@ -29,6 +35,7 @@ export default function NewSponsorModal({ onCreated }: Readonly<ModalProps>) {
     setIsOpen(false);
     setForm(emptySponsorFormValues);
     setImageFile(null);
+    setError("");
   };
 
   const updateForm = (field: keyof SponsorFormValues, value: string): void => {
@@ -38,10 +45,14 @@ export default function NewSponsorModal({ onCreated }: Readonly<ModalProps>) {
   const handleSubmit = async () => {
     if (isSubmitting) return;
 
+    const { sponsor, error: missing } = readSponsorForm(form);
+    setError(missing ?? "");
+    if (!sponsor) return;
+
     setIsSubmitting(true);
 
     try {
-      const created = await createSponsor(form);
+      const created = await createSponsor(sponsor);
       console.log("Sponsor created successfully!", created);
 
       if (imageFile) {
@@ -69,6 +80,7 @@ export default function NewSponsorModal({ onCreated }: Readonly<ModalProps>) {
       setIsOpen(false);
     } catch (error) {
       console.error("Error occurred while submitting the sponsor form:", error);
+      setError(`Could not save: ${String(error)}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -105,6 +117,8 @@ export default function NewSponsorModal({ onCreated }: Readonly<ModalProps>) {
           setPosition((current) => ({ ...current, [field]: value }))
         }
         isSubmitting={isSubmitting}
+        sponsors={sponsors}
+        error={error}
       />
     </div>
   );

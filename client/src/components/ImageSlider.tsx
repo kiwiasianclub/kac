@@ -248,9 +248,7 @@ const ImageSlider = ({
             const now = position.get();
             // A quick flick carries on a little further.
             const flung = now - (info.velocity.x * 0.15) / dragStep();
-            glideTo(
-              Math.round(Math.max(now - 3, Math.min(now + 3, flung)))
-            );
+            glideTo(Math.round(Math.max(now - 3, Math.min(now + 3, flung))));
           }}
           onClickCapture={swallowClickAfterDrag}
         >
@@ -314,10 +312,12 @@ const ImageSlider = ({
         </div>
       </div>
 
-      {/** Dot controls replace the chevrons on mobile, where the arrows would sit
-       * outside the viewport. Kept in normal flow, below the absolutely
-       * positioned cards, so they never land on top of a caption. */}
-      <div className="relative z-20 flex flex-wrap justify-center gap-2 px-4 lg:hidden">
+      {/** Dot controls showing which photo is up front. On mobile they also
+       * replace the chevrons, which would sit outside the viewport; they stay in
+       * normal flow, below the absolutely positioned cards, so they never land
+       * on top of a caption. On desktop they sit along the bottom edge of the
+       * carousel, under the centre card. */}
+      <div className="relative z-20 flex flex-wrap justify-center gap-2 px-4 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-2 lg:gap-3">
         {pageKeys.map((pageKey, index) => (
           <button
             key={pageKey}

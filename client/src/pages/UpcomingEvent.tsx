@@ -264,7 +264,10 @@ const EventSignupForm = ({
 
   const signUpsOpenBanner = registrationRequired &&
     event.signUpStatus === "Open" && (
-      <h2 data-c="heading" className="uppercase text-[1.6rem] lg:text-[3rem] text-center font-monospace font-medium mb-4">
+      <h2
+        data-c="heading"
+        className="uppercase text-[1.6rem] lg:text-[3rem] text-center font-monospace font-medium mb-4"
+      >
         Sign-ups Open!!
       </h2>
     );
@@ -378,7 +381,10 @@ const EventSignupForm = ({
         </a>
 
         <div className="mx-10 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <h2 data-c="heading" className="text-[2.8rem] lg:text-[4.2rem] font-sans font-bold uppercase break-words">
+          <h2
+            data-c="heading"
+            className="text-[2.8rem] lg:text-[4.2rem] font-sans font-bold uppercase break-words"
+          >
             {event.title}
           </h2>
           {adminActions && <div className="shrink-0">{adminActions}</div>}
@@ -405,8 +411,11 @@ const EventSignupForm = ({
         {/* Right - Description & Form */}
         <div className="flex flex-col w-full min-w-0 xl:min-w-190 2xl:max-w-[48vw]">
           <div className="max-lg:hidden">{signUpsOpenBanner}</div>
-          <div data-c="signup-card" className="bg-white rounded-3xl lg:rounded-4xl px-6 lg:px-10 xl:px-18 pb-8 pt-7 lg:pb-10 lg:pt-10 shadow-[6px_6px] lg:shadow-[8px_8px] shadow-yellow-medium">
-            <div>
+          <div
+            data-c="signup-card"
+            className="bg-white rounded-3xl lg:rounded-4xl px-6 lg:px-10 xl:px-18 pb-8 pt-7 lg:pb-10 lg:pt-10 shadow-[6px_6px] lg:shadow-[8px_8px] shadow-yellow-medium"
+          >
+            <div className="flex flex-col">
               {/* Top-left Back Button for Form Steps */}
               {registrationRequired &&
                 event.signUpStatus == "Open" &&
@@ -491,8 +500,8 @@ const EventSignupForm = ({
 
               {/* Step 1: Event Info */}
               {currentStep === 1 && (
-                <div className="flex flex-col gap-8 font-alan-sans">
-                  <div className="flex flex-col gap-3 mt-6 font-bold xl:flex-row xl:gap-0 xl:justify-between">
+                <div className="contents font-alan-sans">
+                  <div className="flex flex-col gap-3 mt-6 font-bold max-lg:order-1 xl:flex-row xl:gap-0 xl:justify-between">
                     <div className="flex flex-row justify-between gap-3 xl:contents">
                       <p className="text-[0.95rem]! lg:text-[1rem]!">
                         📆 {event.date}
@@ -513,7 +522,7 @@ const EventSignupForm = ({
                     </div>
                   </div>
                   <div
-                    className="text-[0.95rem]! lg:text-[1rem]! text-left lg:text-justify [&_a]:text-blue-medium [&_a]:underline [&_a]:underline-offset-2 [&_a]:break-words"
+                    className="mt-8 max-lg:order-3 text-[0.95rem]! lg:text-[1rem]! text-left lg:text-justify [&_a]:text-blue-medium [&_a]:underline [&_a]:underline-offset-2 [&_a]:break-words"
                     dangerouslySetInnerHTML={{
                       __html: renderAnswerHtml(event.description),
                     }}
@@ -768,7 +777,7 @@ const EventSignupForm = ({
               )}
 
               {registrationRequired && (
-                <div className="flex flex-1 items-center justify-center">
+                <div className="flex flex-1 items-center justify-center max-lg:order-2">
                   {/* Opening Later - No form if sign-ups not open yet */}
                   {event.signUpStatus == "Waiting" && (
                     <div className="flex flex-row gap-4 justify-center items-center mt-10">
@@ -825,7 +834,9 @@ const EventSignupForm = ({
                                 ? "Retry"
                                 : !ticketLoaded
                                   ? "Checking…"
-                                  : "Continue >"}
+                                  : currentStep === 1
+                                    ? "Sign up"
+                                    : "Continue >"}
                             </p>
                           )}
                         </button>
@@ -893,11 +904,14 @@ const EventSignupForm = ({
                     )}
                   {/* Not Signed In */}
                   {!hasAccount && event.signUpStatus == "Open" && (
-                    <div className="flex flex-row gap-4 justify-center items-center mt-10">
-                      <User className="size-8" />
-                      <h2 className="uppercase text-2xl text-center">
-                        Log in to sign up for {event.title}!
-                      </h2>
+                    <div className="flex justify-center mt-10">
+                      <a
+                        href="/api/auth/google"
+                        className="shadow-reveal-button cursor-pointer w-fit! min-h-10 rounded-3xl text-blue-medium pointer-fine:hover:text-yellow-light active:text-yellow-light bg-yellow-dark! duration-200 shadow-[2px_4px] shadow-yellow-medium pointer-fine:hover:shadow-gray-400 px-6 py-2 font-bold flex flex-row gap-3 items-center justify-center text-center"
+                      >
+                        <User className="size-6 shrink-0" />
+                        Log in to sign up for {event.title}
+                      </a>
                     </div>
                   )}
                 </div>

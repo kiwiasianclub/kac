@@ -1,6 +1,7 @@
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
 import sharp from "sharp";
 import { Image } from "../model/image";
 import { User } from "../model/user";
@@ -10,6 +11,7 @@ import {
   makeImageCopies,
   signImageUrls,
 } from "../util/imageCopies";
+import { ZipWriter } from "../util/zipStream";
 
 const compressImageIfPossible = async (file: Express.Multer.File) => {
   let fileBuffer = file.buffer;
@@ -30,10 +32,17 @@ const compressImageIfPossible = async (file: Express.Multer.File) => {
 
   if (mimeType.startsWith("image/") && !mimeType.includes("svg")) {
     try {
-      // rotate() keeps phone photos the right way up.
+      // rotate() keeps phone photos the right way up. PNGs (posters, logos,
+      // graphics) are kept lossless; photos get a very high quality setting so
+      // little is lost. Smaller copies are made from this later.
+      const isPng = mimeType === "image/png";
       const { data, info } = await sharp(file.buffer)
         .rotate()
-        .webp({ quality: 80 })
+        .webp(
+          isPng
+            ? { lossless: true, effort: 4 }
+            : { quality: 95, smartSubsample: true, effort: 4 }
+        )
         .toBuffer({ resolveWithObject: true });
       fileBuffer = data;
       width = info.width;
@@ -493,6 +502,36 @@ export const deleteGalleryImage: RequestHandler = async (req, res) => {
   }
 };
 
+const MAX_BULK_PHOTOS = 500;
+
+// Reads a list of photo ids from a request, ignoring anything invalid.
+const readIds = (value: unknown) => {
+  const list = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+  const ids = list
+    .map((id) => String(id).trim())
+    .filter((id) => mongoose.isValidObjectId(id));
+  return [...new Set(ids)].slice(0, MAX_BULK_PHOTOS);
+};
+
+// The photo as a JPEG, so it opens anywhere.
+const photoAsJpeg = async (image: any) => {
+  const object = await s3Client.send(
+    new GetObjectCommand({ Bucket: image.bucket, Key: image.s3Key })
+  );
+  const bytes = await object.Body!.transformToByteArray();
+  return sharp(bytes)
+    .flatten({ background: "#ffffff" })
+    .jpeg({ quality: 92 })
+    .toBuffer();
+};
+
+const photoFileName = (image: any) =>
+  `${image.originalName.replace(/\.[^.]+$/, "") || "photo"}.jpg`;
+
 // Sends the photo as a file to save, converted to JPEG so it opens anywhere.
 export const downloadGalleryImage: RequestHandler = async (req, res) => {
   try {
@@ -506,20 +545,90 @@ export const downloadGalleryImage: RequestHandler = async (req, res) => {
       return;
     }
 
-    const object = await s3Client.send(
-      new GetObjectCommand({ Bucket: image.bucket, Key: image.s3Key })
-    );
-    const bytes = await object.Body!.transformToByteArray();
-    const jpeg = await sharp(bytes)
-      .flatten({ background: "#ffffff" })
-      .jpeg({ quality: 92 })
-      .toBuffer();
-
-    const name = image.originalName.replace(/\.[^.]+$/, "") || "photo";
-    res.attachment(`${name}.jpg`);
+    const jpeg = await photoAsJpeg(image);
+    res.attachment(photoFileName(image));
     res.send(jpeg);
   } catch (error) {
     console.error("Error downloading image:", error);
     res.status(500).json({ message: "Failed to download photo" });
+  }
+};
+
+// Sends the chosen photos together as one zip file.
+export const downloadGalleryZip: RequestHandler = async (req, res) => {
+  try {
+    const ids = readIds(req.body?.ids);
+    if (ids.length === 0) {
+      res.status(400).json({ message: "No photos chosen" });
+      return;
+    }
+
+    const found = await Image.find({ _id: { $in: ids }, galleryKey: true });
+    const byId = new Map(found.map((image) => [String(image._id), image]));
+    const images = ids.flatMap((id) => byId.get(id) ?? []);
+    if (images.length === 0) {
+      res.status(404).json({ message: "Photos not found" });
+      return;
+    }
+
+    const title =
+      typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const zipName = `${title.replace(/[^\p{L}\p{N} ._-]/gu, "") || "KAC"} photos.zip`;
+    res.attachment(zipName);
+    res.type("application/zip");
+
+    const zip = new ZipWriter(res);
+    const used = new Set<string>();
+    for (const image of images) {
+      try {
+        let name = photoFileName(image).replace(/[\\/]/g, "-");
+        // Two photos can share a file name.
+        for (let n = 2; used.has(name.toLowerCase()); n++) {
+          name = photoFileName(image).replace(/\.jpg$/, ` (${n}).jpg`);
+        }
+        used.add(name.toLowerCase());
+        await zip.add(name, await photoAsJpeg(image));
+      } catch (error) {
+        console.error(`Could not add ${image.originalName} to zip:`, error);
+      }
+    }
+    await zip.finish();
+  } catch (error) {
+    console.error("Error making photo zip:", error);
+    if (res.headersSent) {
+      res.destroy();
+    } else {
+      res.status(500).json({ message: "Failed to download photos" });
+    }
+  }
+};
+
+// Deletes the chosen photos.
+export const deleteGalleryImages: RequestHandler = async (req, res) => {
+  try {
+    const ids = readIds(req.body?.ids);
+    const images = await Image.find({ _id: { $in: ids }, galleryKey: true });
+    let deleted = 0;
+
+    for (const image of images) {
+      try {
+        await deleteImageFiles(image);
+        await image.deleteOne();
+        deleted++;
+      } catch (error) {
+        console.error("Could not delete photo:", error);
+      }
+    }
+
+    if (deleted < images.length) {
+      res.status(500).json({
+        message: `Deleted ${deleted} of ${images.length} photos`,
+      });
+      return;
+    }
+    res.json({ deleted });
+  } catch (error) {
+    console.error("Error deleting gallery images:", error);
+    res.status(500).json({ message: "Failed to delete photos" });
   }
 };

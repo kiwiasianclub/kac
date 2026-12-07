@@ -177,8 +177,17 @@ const addLogo = async ({ name, logoUrl }: OldSponsor) => {
   });
 };
 
-const keyOf = (sponsor: { name: string; category: string }) =>
-  `${sponsor.category}:${sponsor.name.toLowerCase()}`;
+// One name can be listed twice (two branches), so count them. Matching on the
+// category as well would add a sponsor again once an admin had moved it.
+const keysOf = (sponsors: { name: string }[]) => {
+  const seen = new Map<string, number>();
+  return sponsors.map(({ name }) => {
+    const lower = name.toLowerCase();
+    const count = seen.get(lower) ?? 0;
+    seen.set(lower, count + 1);
+    return `${lower}#${count}`;
+  });
+};
 
 // Adds the next few sponsors that aren't on this site yet. `skip` holds the
 // ones that already failed, so the caller can keep asking until none remain.
@@ -190,12 +199,15 @@ export const importSponsorBatch = async (skip: string[]) => {
   if (listed.length === 0) return null;
 
   const existing = await Sponsor.find().lean();
-  const done = new Set([...existing.map(keyOf), ...skip]);
-  const pending = listed.filter((sponsor) => !done.has(keyOf(sponsor)));
+  const done = new Set([...keysOf(existing), ...skip]);
+  const listedKeys = keysOf(listed);
+  const pending = listed
+    .map((sponsor, index) => ({ sponsor, key: listedKeys[index] }))
+    .filter(({ key }) => !done.has(key));
   const failed: { key: string; name: string }[] = [];
   let added = 0;
 
-  for (const sponsor of pending.slice(0, BATCH_SIZE)) {
+  for (const { sponsor, key } of pending.slice(0, BATCH_SIZE)) {
     try {
       await addLogo(sponsor);
       const { name, description, category } = sponsor;
@@ -203,7 +215,7 @@ export const importSponsorBatch = async (skip: string[]) => {
       added += 1;
     } catch (error) {
       console.error(`Could not import ${sponsor.name}:`, error);
-      failed.push({ key: keyOf(sponsor), name: sponsor.name });
+      failed.push({ key, name: sponsor.name });
     }
   }
 

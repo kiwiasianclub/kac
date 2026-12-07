@@ -1,7 +1,9 @@
 import type { AdminSection } from "../../pages/Admin.tsx";
 import {
   CalendarDays,
+  ChartPie,
   DollarSign,
+  ImageIcon,
   Inbox,
   Link2,
   Palette,
@@ -20,10 +22,12 @@ export default function AdminSidebar({
 }: AdminSidebarProps) {
   const navItems: { icon: LucideIcon; label: string; value: AdminSection }[] = [
     { icon: UsersRound, label: "Members", value: "members" },
+    { icon: ChartPie, label: "Statistics", value: "statistics" },
     { icon: Inbox, label: "Form Responses", value: "responses" },
     { icon: CalendarDays, label: "Events", value: "events" },
     { icon: DollarSign, label: "Membership Price", value: "pricing" },
     { icon: Link2, label: "Digital Card Link", value: "digital-card" },
+    { icon: ImageIcon, label: "Images", value: "images" },
     { icon: Palette, label: "Colours", value: "colours" },
   ];
 

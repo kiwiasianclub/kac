@@ -1,17 +1,22 @@
-import { useEffect, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import PhotoPositionControls from "./executive/PhotoPositionControls";
 import type { PositionValues } from "../util/photoPosition";
-
-export interface SponsorFormValues {
-  name: string;
-  description: string;
-  category: "cbd" | "newmarket" | "other";
-}
+import type { SponsorFormValues } from "../util/sponsorForm";
+export type { SponsorFormValues };
+import type { Sponsor } from "../util/sponsors";
+import {
+  areaHeading,
+  areasFor,
+  SPONSOR_KINDS,
+  SPONSOR_LOCATIONS,
+} from "../util/sponsorGroups";
 
 export const emptySponsorFormValues: SponsorFormValues = {
   name: "",
   description: "",
+  kind: "",
   category: "cbd",
+  area: "",
 };
 
 interface SponsorFormModalProps {
@@ -28,6 +33,9 @@ interface SponsorFormModalProps {
   position: PositionValues;
   onPositionChange: (field: keyof PositionValues, value: string) => void;
   isSubmitting?: boolean;
+  // Used to offer areas that have been typed in before.
+  sponsors: Sponsor[];
+  error?: string;
 }
 
 const inputClassName =
@@ -58,6 +66,63 @@ const renderTextField = (
   </div>
 );
 
+const NEW_AREA = "__new";
+
+// A list of the area headings, with the choice of typing a new one.
+function AreaField({
+  values,
+  sponsors,
+  onChange,
+}: Readonly<{
+  values: SponsorFormValues;
+  sponsors: Sponsor[];
+  onChange: (field: keyof SponsorFormValues, value: string) => void;
+}>) {
+  const [typing, setTyping] = useState(false);
+  const areas = areasFor(values.category, sponsors);
+  const isNew = typing || (values.area !== "" && !areas.includes(values.area));
+
+  return (
+    <div className="flex flex-col gap-1 w-full">
+      <h3 className="text-lg font-bold">Area</h3>
+      <select
+        id="area"
+        aria-label="Area"
+        value={isNew ? NEW_AREA : values.area}
+        onChange={(e) => {
+          const next = e.target.value;
+          setTyping(next === NEW_AREA);
+          onChange("area", next === NEW_AREA ? "" : next);
+        }}
+        className={inputClassName}
+      >
+        <option value="">-- Choose an area --</option>
+        {areas.map((area) => (
+          <option key={area} value={area}>
+            {areaHeading(values.category, area)}
+          </option>
+        ))}
+        <option value={NEW_AREA}>Add a new area...</option>
+      </select>
+      {isNew && (
+        <input
+          type="text"
+          aria-label="New area name"
+          placeholder="Name of the new area"
+          maxLength={60}
+          value={values.area}
+          onChange={(e) => {
+            // Stay a text box even if what is typed matches a listed area.
+            setTyping(true);
+            onChange("area", e.target.value);
+          }}
+          className={inputClassName}
+        />
+      )}
+    </div>
+  );
+}
+
 export default function SponsorFormModal({
   isOpen,
   title,
@@ -72,6 +137,8 @@ export default function SponsorFormModal({
   onClose,
   onSubmit,
   isSubmitting = false,
+  sponsors,
+  error,
 }: Readonly<SponsorFormModalProps>) {
   useEffect(() => {
     if (!isOpen) return;
@@ -99,7 +166,7 @@ export default function SponsorFormModal({
       className="fixed inset-x-0 bottom-0 top-[81px] lg:top-[112px] bg-black/70 flex items-end justify-center sm:items-center p-3 sm:p-6 z-40 overflow-hidden"
       onClick={handleOverlayClick}
     >
-      <div className="font-alan-sans text-sm text-left bg-white rounded-t-2xl sm:rounded-2xl relative w-full sm:w-auto sm:min-w-[48vw] max-w-2xl max-h-full flex flex-col overflow-hidden shadow-2xl">
+      <div className="font-alan-sans text-sm text-left text-blue-medium bg-white rounded-t-2xl sm:rounded-2xl relative w-full sm:w-auto sm:min-w-[48vw] max-w-2xl max-h-full flex flex-col overflow-hidden shadow-2xl">
         <div className="shrink-0 px-6 pt-6 sm:px-10 sm:pt-8">
           <h2 className="text-2xl! font-bold pb-2">{title}</h2>
         </div>
@@ -144,26 +211,58 @@ export default function SponsorFormModal({
             <div className="flex flex-col gap-1 w-full">
               <h3 className="text-lg font-bold">Category</h3>
               <select
-                id="category"
-                value={values.category}
-                onChange={(e) =>
-                  onChange(
-                    "category",
-                    e.target.value as "cbd" | "newmarket" | "other"
-                  )
-                }
+                id="kind"
+                aria-label="Category"
+                value={values.kind}
+                onChange={(e) => onChange("kind", e.target.value)}
                 className={inputClassName}
               >
-                <option value="" className="text-gray-500">
-                  -- Please choose a group --
-                </option>
-                <option value="cbd">CBD</option>
-                <option value="newmarket">New Market</option>
-                <option value="other">Other</option>
+                <option value="">-- Choose a category --</option>
+                {SPONSOR_KINDS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </div>
+
+            <div className="flex flex-col gap-1 w-full">
+              <h3 className="text-lg font-bold">Location</h3>
+              <select
+                id="category"
+                aria-label="Location"
+                value={values.category}
+                onChange={(e) => {
+                  onChange("category", e.target.value);
+                  onChange("area", "");
+                }}
+                className={inputClassName}
+              >
+                {SPONSOR_LOCATIONS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <AreaField
+              key={values.category}
+              values={values}
+              sponsors={sponsors}
+              onChange={onChange}
+            />
           </form>
         </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="shrink-0 px-6 text-center text-sm! text-red-700"
+          >
+            {error}
+          </p>
+        )}
 
         <div className="shrink-0 flex justify-center py-4 sm:py-6">
           <button

@@ -13,27 +13,32 @@ import {
   dedupeSponsorsByName,
   sponsorPageKey,
   type Sponsor,
+  type SponsorKind,
+  type SponsorLocation,
 } from "../util/sponsors";
+import {
+  areaHeading,
+  areasFor,
+  SPONSOR_KINDS,
+  SPONSOR_LOCATIONS,
+  sponsorKind,
+  sponsorPlace,
+} from "../util/sponsorGroups";
 
-type Tab = "all" | "cbd" | "newmarket" | "other";
+type Chip = SponsorKind | "all";
 
-const getDefaultTab = (): Tab => {
-  if (
-    typeof window !== "undefined" &&
-    window.matchMedia("(max-width: 639px)").matches
-  ) {
-    return "cbd";
-  }
-
-  return "all";
-};
+const CHIPS: { value: Chip; label: string }[] = [
+  { value: "all", label: "All" },
+  ...SPONSOR_KINDS,
+];
 
 const Sponsors = () => {
   const { role } = useAuth();
   const [sponsors, setSponsors] = useState<Sponsor[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState<Tab>(getDefaultTab);
+  const [kind, setKind] = useState<Chip>("all");
+  const [location, setLocation] = useState<SponsorLocation>("cbd");
   const [editingSponsor, setEditingSponsor] = useState<
     (Sponsor & { _id: string }) | null
   >(null);
@@ -63,22 +68,34 @@ const Sponsors = () => {
   }
 
   const sorted = [...sponsors].sort((a, b) => a.name.localeCompare(b.name));
-  const filtered = sorted.filter((s) => {
-    const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase());
-    const matchesTab = activeTab === "all" || s.category === activeTab;
-    return matchesSearch && matchesTab;
-  });
+  const query = search.trim().toLowerCase();
+  const matching = sorted
+    .filter(
+      (s) =>
+        s.name.toLowerCase().includes(query) &&
+        (kind === "all" || sponsorKind(s) === kind)
+    )
+    .map((sponsor) => ({ sponsor, place: sponsorPlace(sponsor) }));
 
-  const cbd = filtered.filter((s) => s.category === "cbd");
-  const newmarket = filtered.filter((s) => s.category === "newmarket");
-  const other = filtered.filter((s) => s.category === "other");
+  // Only tabs with something to show; if the chosen one has nothing (while
+  // searching, say), show the first that does.
+  const tabs = SPONSOR_LOCATIONS.filter(({ value }) =>
+    matching.some(({ place }) => place.location === value)
+  );
+  const activeTab = tabs.some(({ value }) => value === location)
+    ? location
+    : tabs[0]?.value;
 
-  const tabs: { label: string; value: Tab }[] = [
-    { label: "All", value: "all" },
-    { label: "Auckland CBD", value: "cbd" },
-    { label: "Newmarket", value: "newmarket" },
-    { label: "Other", value: "other" },
-  ];
+  const groups = activeTab
+    ? areasFor(activeTab, sponsors)
+        .map((area) => ({
+          area,
+          sponsors: matching.filter(
+            ({ place }) => place.location === activeTab && place.area === area
+          ),
+        }))
+        .filter((group) => group.sponsors.length > 0)
+    : [];
 
   const uniqueSponsors = dedupeSponsorsByName(sorted);
   const marqueeSponsors = [...uniqueSponsors, ...uniqueSponsors];
@@ -95,6 +112,7 @@ const Sponsors = () => {
               return (
                 <div
                   key={index}
+                  className="sponsors-marquee-card"
                   style={{
                     backgroundColor: "#ffffff",
                     borderRadius: "15px",
@@ -154,6 +172,7 @@ const Sponsors = () => {
       <div className="sponsors-centered-content sponsors-content-shell">
         {/* SEARCH BAR */}
         <section className="sponsors-search-section">
+          <p className="sponsors-hint">Hover over a sponsor to see details</p>
           <div className="sponsors-search-wrap">
             <input
               type="text"
@@ -181,40 +200,47 @@ const Sponsors = () => {
           </div>
         </section>
 
-        {/* TABS */}
-        <section className="sponsors-tabs-section">
-          <div className="sponsors-tab-group">
-            {tabs.map((tab) => (
-              <button
-                key={tab.value}
-                onClick={() => {
-                  setActiveTab(tab.value);
-                }}
-                className={`sponsors-tab-button ${
-                  activeTab === tab.value ? "active" : ""
-                } ${tab.value === "all" ? "sponsors-tab-all" : ""}`}
-              >
-                <span>{tab.label}</span>
-                {activeTab === tab.value && (
-                  <motion.span
-                    layoutId="sponsor-pill"
-                    transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-                    className="sponsors-tab-pill"
-                    style={{
-                      position: "absolute",
-                      inset: "0",
-                      borderRadius: "999px",
-                      backgroundColor: "var(--color-yellow-dark)",
-                      zIndex: 0,
-                    }}
-                  />
-                )}
-              </button>
-            ))}
-          </div>
-        </section>
+        {/* CATEGORY CHIPS */}
+        <div className="sponsors-chips" role="group" aria-label="Category">
+          {CHIPS.map((chip) => (
+            <button
+              key={chip.value}
+              type="button"
+              aria-pressed={kind === chip.value}
+              onClick={() => setKind(chip.value)}
+              className="sponsors-chip"
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
 
-        {role === "admin" && <NewSponsorModal onCreated={loadSponsors} />}
+        {/* LOCATION TABS */}
+        <div className="sponsors-tabs" role="tablist" aria-label="Location">
+          {tabs.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.value}
+              onClick={() => setLocation(tab.value)}
+              className="sponsors-tab-button"
+            >
+              {tab.label}
+              {activeTab === tab.value && (
+                <motion.span
+                  layoutId="sponsor-underline"
+                  transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+                  className="sponsors-tab-pill"
+                />
+              )}
+            </button>
+          ))}
+        </div>
+
+        {role === "admin" && (
+          <NewSponsorModal sponsors={sponsors} onCreated={loadSponsors} />
+        )}
         {role === "admin" && (
           <ImportOldSponsors
             onImported={() => {
@@ -224,37 +250,17 @@ const Sponsors = () => {
           />
         )}
 
-        {/* CBD */}
-        {(activeTab === "all" || activeTab === "cbd") && cbd.length > 0 && (
-          <section id="cbd">
-            <h2 className="sponsors-section-title">Auckland CBD</h2>
-            <div className="sponsors-grid">
-              {cbd.map((s) => (
-                <SponsorCard
-                  key={s.name}
-                  name={s.name}
-                  description={s.description}
-                  sponsorId={s._id}
-                  imageVersion={imageVersion}
-                  onEdit={() => {
-                    if (s._id) setEditingSponsor({ ...s, _id: s._id });
-                  }}
-                  onDelete={loadSponsors}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* NEWMARKET */}
-        {(activeTab === "all" || activeTab === "newmarket") &&
-          newmarket.length > 0 && (
-            <section id="newmarket">
-              <h2 className="sponsors-section-title">Newmarket</h2>
+        {/* ONE SECTION PER AREA */}
+        {activeTab &&
+          groups.map((group) => (
+            <section key={group.area}>
+              <h2 className="sponsors-section-title">
+                {areaHeading(activeTab, group.area)}
+              </h2>
               <div className="sponsors-grid">
-                {newmarket.map((s) => (
+                {group.sponsors.map(({ sponsor: s }) => (
                   <SponsorCard
-                    key={s.name}
+                    key={s._id ?? s.name}
                     name={s.name}
                     description={s.description}
                     sponsorId={s._id}
@@ -267,32 +273,10 @@ const Sponsors = () => {
                 ))}
               </div>
             </section>
-          )}
-
-        {/* OTHER */}
-        {(activeTab === "all" || activeTab === "other") && other.length > 0 && (
-          <section id="other">
-            <h2 className="sponsors-section-title">Other</h2>
-            <div className="sponsors-grid">
-              {other.map((s, index) => (
-                <SponsorCard
-                  key={index}
-                  name={s.name}
-                  description={s.description}
-                  sponsorId={s._id}
-                  imageVersion={imageVersion}
-                  onEdit={() => {
-                    if (s._id) setEditingSponsor({ ...s, _id: s._id });
-                  }}
-                  onDelete={loadSponsors}
-                />
-              ))}
-            </div>
-          </section>
-        )}
+          ))}
 
         {/* NO RESULTS */}
-        {filtered.length === 0 && (
+        {matching.length === 0 && (
           <p className="sponsors-empty-state">No sponsors found.</p>
         )}
       </div>
@@ -300,6 +284,7 @@ const Sponsors = () => {
       {editingSponsor && (
         <EditSponsorModal
           sponsor={editingSponsor}
+          sponsors={sponsors}
           onClose={() => setEditingSponsor(null)}
           onEdited={() => {
             void loadSponsors();

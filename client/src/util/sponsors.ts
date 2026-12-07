@@ -1,8 +1,15 @@
+export type SponsorLocation = "cbd" | "wider" | "other";
+export type SponsorKind =
+  "food" | "entertainment" | "clothing" | "beauty" | "misc";
+
 export interface Sponsor {
   _id?: string;
   name: string;
   description: string;
-  category: "cbd" | "newmarket" | "other";
+  // "newmarket" is only on sponsors saved before areas existed.
+  category: SponsorLocation | "newmarket";
+  area?: string;
+  kind?: SponsorKind;
 }
 
 // The CMS image tag used by ImageBlock for a given sponsor.

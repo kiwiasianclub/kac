@@ -80,6 +80,7 @@
 }
 
 .events-feature-image {
+  display: block;
   aspect-ratio: 1 / 1.24;
   background: var(--color-yellow-medium);
   border-radius: 1.45rem;
@@ -143,6 +144,17 @@
 .events-feature-title {
   font-size: 1.35rem;
   text-transform: uppercase;
+}
+
+.events-feature-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.events-feature-title-link:hover,
+.events-feature-title-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .events-pill-button,
@@ -292,7 +304,8 @@
   background: radial-gradient(
     circle at 100% 0%,
     transparent var(--events-past-curve-radius),
-    var(--past-card-bg, var(--color-yellow-dark)) calc(var(--events-past-curve-radius) + 0.5px)
+    var(--past-card-bg, var(--color-yellow-dark))
+      calc(var(--events-past-curve-radius) + 0.5px)
   );
   bottom: 0;
   height: var(--events-past-curve-radius);

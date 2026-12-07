@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Trash2 } from "lucide-react";
+import { Check, Download, Trash2 } from "lucide-react";
 import { downloadUrl, type GalleryImage } from "../util/gallery";
 
 const GAP = 4;
@@ -39,6 +39,9 @@ interface PastEventGalleryProps {
   photos: GalleryImage[];
   onOpen: (index: number) => void;
   onDelete?: (id: string) => void;
+  selecting?: boolean;
+  selected?: Set<string>;
+  onToggle?: (id: string) => void;
 }
 
 export default function PastEventGallery({
@@ -46,6 +49,9 @@ export default function PastEventGallery({
   photos,
   onOpen,
   onDelete,
+  selecting = false,
+  selected,
+  onToggle,
 }: Readonly<PastEventGalleryProps>) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -68,10 +74,11 @@ export default function PastEventGallery({
             {row.items.map((index) => {
               const photo = photos[index];
               const shape = shapeOf(photo);
+              const isSelected = selected?.has(photo.id) ?? false;
               return (
                 <div
                   key={photo.id}
-                  className="past-gallery__item"
+                  className={`past-gallery__item${isSelected ? " is-selected" : ""}`}
                   style={{
                     height: row.height,
                     ...(row.full
@@ -82,8 +89,15 @@ export default function PastEventGallery({
                   <button
                     type="button"
                     className="past-gallery__open"
-                    onClick={() => onOpen(index)}
-                    aria-label={`Open photo ${index + 1}`}
+                    onClick={() =>
+                      selecting ? onToggle?.(photo.id) : onOpen(index)
+                    }
+                    aria-label={
+                      selecting
+                        ? `Select photo ${index + 1}`
+                        : `Open photo ${index + 1}`
+                    }
+                    aria-pressed={selecting ? isSelected : undefined}
                   >
                     <img
                       src={photo.smallUrl ?? photo.signedUrl}
@@ -92,16 +106,23 @@ export default function PastEventGallery({
                       decoding="async"
                     />
                   </button>
-                  <a
-                    className="past-gallery__action past-gallery__download"
-                    href={downloadUrl(photo.id)}
-                    download
-                    title="Download photo"
-                    aria-label={`Download photo ${index + 1}`}
-                  >
-                    <Download size={16} />
-                  </a>
-                  {onDelete && (
+                  {selecting && (
+                    <span className="past-gallery__check" aria-hidden="true">
+                      {isSelected && <Check size={16} strokeWidth={3} />}
+                    </span>
+                  )}
+                  {!selecting && (
+                    <a
+                      className="past-gallery__action past-gallery__download"
+                      href={downloadUrl(photo.id)}
+                      download
+                      title="Download photo"
+                      aria-label={`Download photo ${index + 1}`}
+                    >
+                      <Download size={16} />
+                    </a>
+                  )}
+                  {!selecting && onDelete && (
                     <button
                       type="button"
                       className="past-gallery__action past-gallery__delete"

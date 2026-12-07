@@ -2,8 +2,8 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { postImage } from "../api/imageApi";
 import { shrinkPhoto } from "../util/shrinkPhoto";
+import { MIN_SLIDES } from "../util/homeSlides";
 
-export const MIN_SLIDES = 3; // fewer leaves gaps in the carousel
 export const MAX_SLIDES = 20;
 
 interface Props {

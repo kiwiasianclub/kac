@@ -20,9 +20,8 @@ import {
   RECENT_EVENT_SLIDES_CONTENT_ID,
   RECENT_EVENT_TITLES_CONTENT_ID,
 } from "../constants/content";
-import RecentEventPhotoControls, {
-  MIN_SLIDES,
-} from "../components/RecentEventPhotoControls";
+import RecentEventPhotoControls from "../components/RecentEventPhotoControls";
+import { EVENT_PAGE_KEYS, parseSlideKeys } from "../util/homeSlides";
 import { pickRandomSponsors, type Sponsor } from "../util/sponsors";
 import { WhatWeDoText } from "../components/WhatWeDoText";
 import { InstagramSection } from "../components/InstagramSection";
@@ -33,12 +32,6 @@ const FEATURED_SPONSOR_COUNT = 8;
 // Mobile stacks the tiles into a staggered 2/3/2 diamond rather than a uniform
 // grid, so the wider middle row breaks out past the rows above and below it.
 const MOBILE_SPONSOR_ROW_SIZES = [2, 3, 2];
-
-const EVENT_PAGE_KEYS = [
-  "A Night Out in Hongdae",
-  "A Few Days Away",
-  "Sunset and Chill",
-];
 
 const DEFAULT_EVENT_TITLES: Record<string, string> = Object.fromEntries(
   EVENT_PAGE_KEYS.map((pageKey) => [pageKey, pageKey])
@@ -61,20 +54,6 @@ const parseEventTitles = (content: string): Record<string, string> => {
   } catch {
     return {};
   }
-};
-
-// The photos in the carousel, once an admin has added or removed some.
-const parseSlideKeys = (content: unknown): string[] => {
-  try {
-    const parsed: unknown = JSON.parse(String(content));
-    if (Array.isArray(parsed)) {
-      const keys = parsed.filter((key) => typeof key === "string" && key);
-      if (keys.length >= MIN_SLIDES) return keys as string[];
-    }
-  } catch {
-    // Fall back to the original three.
-  }
-  return EVENT_PAGE_KEYS;
 };
 
 // The hero wordmark scales with the viewport on small screens, then locks to the
@@ -228,12 +207,17 @@ const Home = () => {
       {/* On mobile the next card rides 12rem up over the hero, hence the extra. */}
       <section
         ref={heroRef}
-        style={{ "--header-height": `${headerHeight ?? 96}px` } as CSSProperties}
+        style={
+          { "--header-height": `${headerHeight ?? 96}px` } as CSSProperties
+        }
         className="section bg-yellow-light flex items-center max-lg:items-start justify-center max-lg:px-5! max-lg:pt-0! min-h-[calc(100svh-var(--header-height)+12rem)] lg:min-h-[calc(100svh-var(--header-height))]"
       >
         <div className="flex flex-col lg:flex-row items-center lg:items-end justify-center gap-8 max-lg:gap-4 2xl:gap-16 pt-8 2xl:pt-16 2xl:pb-24 mobile-shell">
           <div className="w-full lg:w-auto">
-            <h2 data-c="hero-welcome" className="px-0 lg:px-[2.4rem] 2xl:px-16 pb-0 max-lg:-mb-[7px] lg:pb-12 2xl:pb-0 font-monospace text-[clamp(1.5rem,7.55vw,2.53rem)] lg:text-[2.6rem]! 2xl:text-[2.8rem]! font-medium">
+            <h2
+              data-c="hero-welcome"
+              className="px-0 lg:px-[2.4rem] 2xl:px-16 pb-0 max-lg:-mb-[7px] lg:pb-12 2xl:pb-0 font-monospace text-[clamp(1.5rem,7.55vw,2.53rem)] lg:text-[2.6rem]! 2xl:text-[2.8rem]! font-medium"
+            >
               Welcome to
             </h2>
             <div data-c="hero-title">
@@ -303,8 +287,14 @@ const Home = () => {
           background goes transparent so only the card itself clips the mascot -
           an opaque background would cut it off in a straight line above the card.
           The page behind is already the same cream. */}
-      <section data-c="wwd-section" className="section bg-yellow-light h-auto flex flex-col items-center justify-center gap-12 py-12 lg:py-8 max-lg:pb-8! max-lg:-mt-48 max-lg:px-5! max-lg:pt-0! max-lg:bg-transparent!">
-        <div data-c="wwd-card" className="card-shadow mobile-shell relative bg-yellow-dark w-full lg:w-9/10 2xl:w-8/10 justify-self-center rounded-[23px] lg:rounded-4xl h-auto pt-8 pb-8 px-6 lg:pt-14 lg:pb-12 lg:px-8">
+      <section
+        data-c="wwd-section"
+        className="section bg-yellow-light h-auto flex flex-col items-center justify-center gap-12 py-12 lg:py-8 max-lg:pb-8! max-lg:-mt-48 max-lg:px-5! max-lg:pt-0! max-lg:bg-transparent!"
+      >
+        <div
+          data-c="wwd-card"
+          className="card-shadow mobile-shell relative bg-yellow-dark w-full lg:w-9/10 2xl:w-8/10 justify-self-center rounded-[23px] lg:rounded-4xl h-auto pt-8 pb-8 px-6 lg:pt-14 lg:pb-12 lg:px-8"
+        >
           <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-8">
             <div className="w-full lg:w-6/10 shrink-0 self-center">
               <ImageBlock
@@ -319,7 +309,10 @@ const Home = () => {
               />
             </div>
             <div className="w-full lg:w-4/10 flex flex-col justify-between h-full self-center">
-              <h2 data-c="heading" className="mt-0! mb-0! font-monospace text-[1.8rem] lg:text-[2rem] xl:text-[2.6rem] font-medium">
+              <h2
+                data-c="heading"
+                className="mt-0! mb-0! font-monospace text-[1.8rem] lg:text-[2rem] xl:text-[2.6rem] font-medium"
+              >
                 WHAT WE DO:
               </h2>
               <WhatWeDoText />
@@ -365,7 +358,10 @@ const Home = () => {
           />
         </div>
 
-        <h2 data-c="heading" className="mobile-shell relative uppercase font-monospace text-[1.8rem] lg:text-[2.6rem] font-medium text-center lg:absolute lg:inset-x-0 lg:top-6 lg:mt-0! lg:justify-self-center">
+        <h2
+          data-c="heading"
+          className="mobile-shell relative uppercase font-monospace text-[1.8rem] lg:text-[2.6rem] font-medium text-center lg:absolute lg:inset-x-0 lg:top-6 lg:mt-0! lg:justify-self-center"
+        >
           Our Recent Events:
         </h2>
 
@@ -409,7 +405,10 @@ const Home = () => {
       {/** SPONSORS */}
       <section className="section bg-yellow-light">
         <div className="mobile-shell justify-self-center mt-8">
-          <h2 data-c="heading" className="-mt-8! max-lg:-mt-[45px]! pl-4 uppercase font-monospace text-[1.8rem] lg:text-[2.6rem] font-medium">
+          <h2
+            data-c="heading"
+            className="-mt-8! max-lg:-mt-[45px]! pl-4 uppercase font-monospace text-[1.8rem] lg:text-[2.6rem] font-medium"
+          >
             Our Sponsors:
           </h2>
 

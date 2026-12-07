@@ -147,20 +147,31 @@ const Events = () => {
             {!loading &&
               events.upcoming.map((event) => (
                 <article className="events-feature-card" key={event._id}>
-                  <div className="events-feature-image">
+                  <Link
+                    className="events-feature-image"
+                    to={`/events/${event._id}`}
+                    aria-label={`View ${event.title}`}
+                  >
                     <ImageBlock
                       pageKey={event.imageUrl}
                       alt={event.title}
                       style={{ width: "100%", height: "100%" }}
                       editable={true}
                     />
-                  </div>
+                  </Link>
                   <div className="events-feature-details">
                     <div>
                       <p className="events-card-eyebrow">
                         {formatEventDateTime(event.datetime)}
                       </p>
-                      <h3 className="events-feature-title">{event.title}</h3>
+                      <h3 className="events-feature-title">
+                        <Link
+                          className="events-feature-title-link"
+                          to={`/events/${event._id}`}
+                        >
+                          {event.title}
+                        </Link>
+                      </h3>
                     </div>
                     <Link
                       className="events-pill-button"

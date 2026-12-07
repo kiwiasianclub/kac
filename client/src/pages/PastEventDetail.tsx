@@ -1,9 +1,14 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ImagePlus } from "lucide-react";
+import { Download, ImagePlus, Trash2 } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
-import { deleteGalleryImage, postGalleryImage } from "../api/imageApi";
+import {
+  deleteGalleryImage,
+  deleteGalleryImages,
+  downloadGalleryZip,
+  postGalleryImage,
+} from "../api/imageApi";
 import { shrinkPhoto } from "../util/shrinkPhoto";
 import { PastEventLightbox } from "../components/PastEventLightbox";
 import PastEventGallery from "../components/PastEventGallery";
@@ -45,6 +50,9 @@ const PastEventDetail = ({
   const [shown, setShown] = useState(PHOTOS_PER_LOAD);
   const [progress, setProgress] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
 
   const visiblePhotos = gallery.slice(0, shown);
   const remaining = gallery.length - visiblePhotos.length;
@@ -92,6 +100,53 @@ const PastEventDetail = ({
 
   const closeViewer = () => setActiveIndex(null);
 
+  // Only count photos that still exist (some may have been deleted).
+  const chosen = gallery.filter((photo) => selected.has(photo.id));
+  const allSelected = gallery.length > 0 && chosen.length === gallery.length;
+
+  const toggleSelected = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+  };
+
+  const downloadChosen = () =>
+    downloadGalleryZip(
+      chosen.map((photo) => photo.id),
+      event.title
+    );
+
+  const deleteChosen = async () => {
+    const count = chosen.length;
+    if (
+      count === 0 ||
+      !window.confirm(
+        `Delete ${count} ${count === 1 ? "photo" : "photos"}? This can't be undone.`
+      )
+    )
+      return;
+    setDeleting(true);
+    setUploadError(null);
+    try {
+      await deleteGalleryImages(chosen.map((photo) => photo.id));
+      setSelected(new Set());
+    } catch (error) {
+      setUploadError(`Could not delete: ${reasonFor(error)}`);
+    }
+    try {
+      await onGalleryChanged();
+    } catch {
+      setUploadError("Refresh the page to see the changes");
+    }
+    setDeleting(false);
+  };
+
   const parsedDate = new Date(event.datetime);
   const formattedDate = !Number.isNaN(parsedDate.getTime())
     ? new Intl.DateTimeFormat("en-NZ", {
@@ -138,12 +193,75 @@ const PastEventDetail = ({
           </div>
         )}
 
+        {gallery.length > 0 && (
+          <div className="past-select-bar">
+            {selecting ? (
+              <>
+                <button
+                  type="button"
+                  className="events-pill-button events-pill-button--outline"
+                  onClick={() =>
+                    setSelected(
+                      allSelected
+                        ? new Set()
+                        : new Set(gallery.map((photo) => photo.id))
+                    )
+                  }
+                >
+                  {allSelected ? "Deselect all" : "Select all"}
+                </button>
+                <span className="past-select-bar__count">
+                  {chosen.length} selected
+                </span>
+                <button
+                  type="button"
+                  className="events-pill-button"
+                  disabled={chosen.length === 0}
+                  onClick={downloadChosen}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  Download
+                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="events-pill-button events-pill-button--danger"
+                    disabled={chosen.length === 0 || deleting}
+                    onClick={() => void deleteChosen()}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                    {deleting ? "Deleting..." : "Delete"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="events-pill-button events-pill-button--outline"
+                  onClick={stopSelecting}
+                >
+                  Done
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="events-pill-button events-pill-button--outline"
+                onClick={() => setSelecting(true)}
+              >
+                Select photos
+              </button>
+            )}
+          </div>
+        )}
+
         {gallery.length > 0 ? (
           <PastEventGallery
             title={event.title}
             photos={visiblePhotos}
             onOpen={setActiveIndex}
             onDelete={isAdmin ? (id) => void removePhoto(id) : undefined}
+            selecting={selecting}
+            selected={selected}
+            onToggle={toggleSelected}
           />
         ) : (
           <p className="past-event-empty">No photos uploaded yet.</p>

@@ -15,6 +15,7 @@ import { getCurrentProfileImage } from "../api/imageApi.ts";
 import { useAuth } from "../auth/useAuth.ts";
 import { ImageBlock } from "../components/image_block/ImageBlock.tsx";
 import MobileMenu from "../components/navigation/MobileMenu.tsx";
+import DragonHorns from "../components/navigation/DragonHorns.tsx";
 import { NavSlider } from "../components/navigation/NavSlider.tsx";
 
 import "../style/common.css";
@@ -334,13 +335,15 @@ const Header = () => {
               </AnimatePresence>
             </div>
           ) : (
-            <a
-              href="/api/auth/google"
-              data-c="header-join"
-              className="text-decoration-none text-xl text--blue-medium uppercase rounded-full bg-yellow-dark hover:bg-blue-medium hover:text-yellow-light duration-0.3 transition px-8! py-2!"
-            >
-              Join KAC!
-            </a>
+            <DragonHorns>
+              <a
+                href="/api/auth/google"
+                data-c="header-join"
+                className="text-decoration-none text-xl text--blue-medium uppercase whitespace-nowrap rounded-full bg-yellow-dark hover:bg-blue-medium hover:text-yellow-dark duration-0.3 transition px-6! xl:px-8! py-2!"
+              >
+                Join KAC!
+              </a>
+            </DragonHorns>
           ))}
       </div>
 

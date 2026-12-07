@@ -15,6 +15,7 @@ import { AccountRoute } from "../auth/AccountRoute.tsx";
 
 import Home from "../pages/Home.tsx";
 import Faq from "../pages/Faq.tsx";
+import Privacy from "../pages/Privacy.tsx";
 import Contact from "../pages/Contact.tsx";
 import Sponsors from "../pages/Sponsors.tsx";
 import Events from "../pages/Events.tsx";
@@ -43,6 +44,7 @@ const App = () => {
             <Route path="sponsors" element={<Sponsors />} />
             <Route path="contact" element={<Contact />} />
             <Route path="faq" element={<Faq />} />
+            <Route path="privacy" element={<Privacy />} />
             <Route path="admin" element={<Admin />} />
             <Route path="renew" element={<RenewMembership />} />
 

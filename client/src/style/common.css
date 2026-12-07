@@ -270,6 +270,7 @@ p {
    unlayered `button { width: 100% }`, and unlayered rules beat Tailwind's
    layered utilities, so `w-2.5` on a <button> is silently dropped. */
 .slider-dot {
+  pointer-events: auto;
   background-color: rgba(11, 45, 74, 0.3);
   border: 0;
   border-radius: 9999px;
@@ -709,4 +710,53 @@ p {
 .pill-button:not(:disabled):hover {
   box-shadow: 2px 4px var(--color-grey-medium);
   color: var(--color-yellow-light);
+}
+
+/* The dragon's head behind the "Join KAC!" button. It stays tucked inside and
+   pops up while the button is hovered or keyboard-focused. */
+.dragon {
+  position: relative;
+  display: inline-flex;
+  isolation: isolate;
+}
+
+.dragon > a {
+  position: relative;
+  z-index: 1;
+}
+
+/* The mascot's head peeks up from behind the middle of the top edge. */
+.dragon-horns {
+  position: absolute;
+  bottom: calc(100% - 2px);
+  left: 50%;
+  width: 3.5rem;
+  margin-left: -1.75rem;
+  color: var(--color-blue-medium);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(80%);
+  transition:
+    transform 0.4s cubic-bezier(0.34, 1.35, 0.64, 1),
+    opacity 0.15s ease;
+}
+
+.dragon-horns svg {
+  display: block;
+  width: 100%;
+}
+
+.dragon > a:hover ~ .dragon-horns,
+.dragon > a:focus-visible ~ .dragon-horns {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Fade only: the head sits in its raised position the whole time. */
+  .dragon-horns,
+  .dragon > a:not(:hover, :focus-visible) ~ .dragon-horns {
+    transform: none;
+    transition: opacity 0.15s ease;
+  }
 }

@@ -1,0 +1,50 @@
+.privacy-page {
+  background-color: var(--color-yellow-light);
+  color: var(--color-blue-medium);
+  min-height: 85vh;
+  padding: 0 1.5rem 6rem;
+}
+
+.privacy-card {
+  background: #ffffff;
+  border-radius: 1.5rem;
+  box-shadow: 6px 6px 0 var(--color-yellow-medium);
+  margin: 0 auto;
+  max-width: 52rem;
+  padding: 2rem 1.5rem;
+}
+
+.privacy-card p,
+.privacy-card li {
+  font-size: 1rem;
+  line-height: 1.65;
+  margin: 0 0 0.9rem;
+}
+
+.privacy-card h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 1.75rem 0 0.6rem;
+}
+
+.privacy-card ul {
+  list-style: disc;
+  margin: 0 0 0.9rem;
+  padding-left: 1.4rem;
+}
+
+.privacy-card a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.privacy-card .privacy-updated {
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+
+@media (min-width: 768px) {
+  .privacy-card {
+    padding: 2.5rem 3rem;
+  }
+}

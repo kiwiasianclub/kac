@@ -93,7 +93,14 @@ const Footer = () => {
             <ImageBlock pageKey="logo" alt="KAC Logo" editable={false} />
             <span>KAC</span>
           </div>
-          <p>© {new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0)} Kiwi Asian Club</p>
+          <p>
+            ©{" "}
+            {new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0)}{" "}
+            Kiwi Asian Club
+          </p>
+          <a className="footer-privacy-link" href="/privacy">
+            Privacy Policy
+          </a>
         </div>
       </footer>
     </div>

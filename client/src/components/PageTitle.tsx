@@ -9,7 +9,13 @@ const PageTitle = ({ title }: { title: string }) => {
           <div className="page-title-image">
             <ImageBlock pageKey="title" alt="Club Mascot" editable={true} />
           </div>
-          <h1 className="page-title-heading">{title}</h1>
+          <h1
+            className={`page-title-heading${
+              title.length > 16 ? " page-title-heading--long" : ""
+            }`}
+          >
+            {title}
+          </h1>
         </div>
       </section>
     </div>

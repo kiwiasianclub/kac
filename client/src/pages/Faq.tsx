@@ -194,7 +194,7 @@ const Faq = () => {
 
   return (
     <div className="faq-container mb-40">
-      <PageTitle title="OUR FAQs" />
+      <PageTitle title="FREQUENTLY ASKED QUESTIONS" />
       {isAdmin ? (
         <section className="faq-admin-panel" aria-label="FAQ admin controls">
           <div className="faq-admin-panel-header">

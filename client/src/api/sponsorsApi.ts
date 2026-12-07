@@ -1,27 +1,19 @@
 import api from "./index";
+import type { Sponsor } from "../util/sponsors";
+
+type SponsorFields = Omit<Sponsor, "_id">;
 
 export function getSponsors() {
   const res = api.get("/sponsors");
   return res.then((response) => response.data);
 }
 
-export function createSponsor(sponsor: {
-  name: string;
-  description: string;
-  category: "cbd" | "newmarket" | "other";
-}) {
+export function createSponsor(sponsor: SponsorFields) {
   const res = api.post("/sponsors", sponsor);
   return res.then((response) => response.data);
 }
 
-export function updateSponsor(
-  id: string,
-  sponsor: Partial<{
-    name: string;
-    description: string;
-    category: "cbd" | "newmarket" | "other";
-  }>
-) {
+export function updateSponsor(id: string, sponsor: Partial<SponsorFields>) {
   const res = api.put(`/sponsors/${id}`, sponsor);
   return res.then((response) => response.data);
 }

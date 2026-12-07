@@ -9,6 +9,8 @@ import {
   type PositionValues,
 } from "../util/photoPosition";
 import { sponsorPageKey, type Sponsor } from "../util/sponsors";
+import { sponsorKind, sponsorPlace } from "../util/sponsorGroups";
+import { readSponsorForm } from "../util/sponsorForm";
 import SponsorFormModal, {
   emptySponsorFormValues,
   type SponsorFormValues,
@@ -20,12 +22,14 @@ interface EditableSponsor extends Sponsor {
 
 interface ModalProps {
   sponsor: EditableSponsor | null;
+  sponsors: Sponsor[];
   onClose: () => void;
   onEdited?: () => void;
 }
 
 export default function EditSponsorModal({
   sponsor,
+  sponsors,
   onClose,
   onEdited,
 }: Readonly<ModalProps>) {
@@ -36,6 +40,7 @@ export default function EditSponsorModal({
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [position, setPosition] = useState(defaultPositionValues);
   const [moved, setMoved] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -72,10 +77,14 @@ export default function EditSponsorModal({
     if (!sponsor) return;
 
     setImageFile(null);
+    setError("");
+    const place = sponsorPlace(sponsor);
     setForm({
       name: sponsor.name ?? "",
       description: sponsor.description ?? "",
-      category: sponsor.category ?? "other",
+      kind: sponsorKind(sponsor),
+      category: place.location,
+      area: place.area,
     });
   }, [sponsor]);
 
@@ -91,6 +100,10 @@ export default function EditSponsorModal({
   const handleSubmit = async () => {
     if (!sponsor || isSubmitting) return;
 
+    const { sponsor: details, error: missing } = readSponsorForm(form);
+    setError(missing ?? "");
+    if (!details) return;
+
     setIsSubmitting(true);
 
     try {
@@ -103,13 +116,14 @@ export default function EditSponsorModal({
         await saveImagePosition(sponsorPageKey(name), position);
       }
 
-      const edited = await updateSponsor(sponsor._id, form);
+      const edited = await updateSponsor(sponsor._id, details);
       console.log("Sponsor updated successfully!", edited);
 
       onEdited?.();
       onClose();
     } catch (error) {
       console.error("Error occurred while submitting the sponsor form:", error);
+      setError(`Could not save: ${String(error)}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -132,6 +146,8 @@ export default function EditSponsorModal({
       position={position}
       onPositionChange={changePosition}
       isSubmitting={isSubmitting}
+      sponsors={sponsors}
+      error={error}
     />
   );
 }

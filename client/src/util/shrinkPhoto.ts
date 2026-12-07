@@ -1,9 +1,12 @@
-// Camera photos are often bigger than the server's 5MB limit, so shrink them
-// in the browser before uploading.
-const MAX_SIDE = 2400;
+// The server only accepts files up to 5MB, so camera photos that are bigger
+// get shrunk in the browser first. Anything smaller is sent untouched, so
+// the photo isn't compressed twice.
+const MAX_BYTES = 4.6 * 1024 * 1024;
+const MAX_SIDE = 3200;
+const QUALITIES = [0.95, 0.92, 0.88, 0.82];
 
 export async function shrinkPhoto(file: File): Promise<File> {
-  if (file.type === "image/gif" || file.size < 1024 * 1024) return file;
+  if (file.type === "image/gif" || file.size <= MAX_BYTES) return file;
 
   try {
     const bitmap = await createImageBitmap(file, {
@@ -15,16 +18,22 @@ export async function shrinkPhoto(file: File): Promise<File> {
     canvas.height = Math.round(bitmap.height * scale);
     const context = canvas.getContext("2d");
     if (!context) return file;
+    context.imageSmoothingQuality = "high";
     // JPEG has no transparency, so start from white.
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
 
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.85)
-    );
-    if (!blob || blob.size >= file.size) return file;
+    // Use the best quality that fits under the limit.
+    let blob: Blob | null = null;
+    for (const quality of QUALITIES) {
+      blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", quality)
+      );
+      if (blob && blob.size <= MAX_BYTES) break;
+    }
+    if (!blob) return file;
 
     const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
     return new File([blob], name, { type: "image/jpeg" });

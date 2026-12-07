@@ -5,7 +5,9 @@ import MembershipPriceSection from "./MembershipPriceSection.tsx";
 import ResponsesSection from "./ResponseSection.tsx";
 import {
   CalendarDays,
+  ChartPie,
   DollarSign,
+  ImageIcon,
   Inbox,
   Link2,
   Palette,
@@ -13,6 +15,8 @@ import {
 } from "lucide-react";
 import EventSignupsSection from "./EventSignupsSection.tsx";
 import ColoursSection from "./ColoursSection.tsx";
+import StatisticsSection from "./StatisticsSection.tsx";
+import ImagesSection from "./ImagesSection.tsx";
 
 type AdminDashboardProps = {
   activeSection: AdminSection;
@@ -26,6 +30,13 @@ export default function AdminDashboard({ activeSection }: AdminDashboardProps) {
       icon: UserRoundCheck,
       label: "Members",
       title: "Member Details",
+    },
+    statistics: {
+      description:
+        "See how members split by year, gender, university and more.",
+      icon: ChartPie,
+      label: "Statistics",
+      title: "Membership Statistics",
     },
     responses: {
       description:
@@ -54,6 +65,13 @@ export default function AdminDashboard({ activeSection }: AdminDashboardProps) {
       icon: Link2,
       label: "Digital Card",
       title: "Digital Card Link",
+    },
+    images: {
+      description:
+        "The main pictures on the site, like the logo and mascots. Replace one here and it updates everywhere.",
+      icon: ImageIcon,
+      label: "Images",
+      title: "Site Images",
     },
     colours: {
       description:
@@ -104,6 +122,10 @@ export default function AdminDashboard({ activeSection }: AdminDashboardProps) {
       </header>
 
       {activeSection === "members" && <MembersSection />}
+
+      {activeSection === "statistics" && <StatisticsSection />}
+
+      {activeSection === "images" && <ImagesSection />}
 
       {activeSection === "responses" && <ResponsesSection />}
 

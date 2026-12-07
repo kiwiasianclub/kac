@@ -12,8 +12,8 @@ import { s3Client } from "../config/aws";
 // Longest side in pixels. "small" is for tiles and cards, "display" for large
 // pictures and full screen. The original is kept for downloads.
 const COPIES = [
-  { field: "smallKey", size: 800, quality: 75 },
-  { field: "displayKey", size: 1800, quality: 80 },
+  { field: "smallKey", size: 1200, quality: 85 },
+  { field: "displayKey", size: 2400, quality: 90 },
 ] as const;
 
 export const makeImageCopies = async (image: any, buffer: Buffer) => {

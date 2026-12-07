@@ -128,3 +128,28 @@ export function postGalleryImage(file: File, tag: string, year: number) {
 export function deleteGalleryImage(id: string) {
   return api.delete(`/images/${id}`);
 }
+
+export function deleteGalleryImages(ids: string[]) {
+  return api.post("/images/gallery/delete", { ids });
+}
+
+// A normal form post, so the browser saves the zip as it arrives.
+export function downloadGalleryZip(ids: string[], name: string) {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = "/api/images/gallery/zip";
+  form.style.display = "none";
+  for (const [field, value] of [
+    ["ids", ids.join(",")],
+    ["name", name],
+  ]) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = field;
+    input.value = value;
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+  form.remove();
+}

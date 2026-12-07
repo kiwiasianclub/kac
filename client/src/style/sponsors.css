@@ -94,48 +94,75 @@
   pointer-events: none;
 }
 
-.sponsors-tabs-section {
-  display: flex;
-  justify-content: center;
-  gap: 0;
-  padding-top: 1.5rem;
-  padding-bottom: 2rem;
+.sponsors-hint {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  font-weight: bold;
 }
 
-.sponsors-tab-group {
+/* The width and border here beat the site-wide plain `button` rule. */
+.sponsors-chips {
   display: flex;
-  background-color: var(--color-yellow-medium);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0 2rem;
+}
+
+.sponsors-chip {
+  width: auto;
+  padding: 0.4rem 1.1rem;
+  border: 2px solid var(--color-yellow-dark);
   border-radius: 999px;
-  gap: 0.25rem;
+  color: var(--color-blue-medium);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.sponsors-chip:hover {
+  background-color: var(--color-yellow-medium);
+}
+
+.sponsors-chip[aria-pressed="true"] {
+  background-color: var(--color-yellow-dark);
+}
+
+/* Location tabs: words on a line, the chosen one underlined. */
+.sponsors-tabs {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 2rem;
+  border-bottom: 2px solid var(--color-yellow-medium);
 }
 
 .sponsors-tab-button {
-  padding: 0.8rem 2rem;
-  border-radius: 999px;
-  border: none;
-  cursor: pointer;
+  position: relative;
+  width: auto;
+  padding: 0.7rem 1.5rem;
+  border: 0;
+  color: var(--color-blue-medium);
   font-size: 1.2rem;
   white-space: nowrap;
-  background-color: transparent;
-  font-weight: normal;
-  position: relative;
-  color: var(--color-blue-medium);
   text-transform: uppercase;
-  outline: none;
+  cursor: pointer;
+  opacity: 0.6;
 }
 
-.sponsors-tab-button span {
-  position: relative;
-  z-index: 1;
-}
-
-.sponsors-tab-button.active {
-  color: var(--color-blue-medium);
+.sponsors-tab-button:hover,
+.sponsors-tab-button[aria-selected="true"] {
+  opacity: 1;
 }
 
 .sponsors-tab-pill {
-  pointer-events: none;
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  left: 0;
   display: block;
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--color-yellow-dark);
+  pointer-events: none;
 }
 
 .sponsors-grid {
@@ -173,23 +200,31 @@
     font-weight: 600;
   }
 
-  .sponsors-tabs-section {
+  .sponsors-hint {
+    font-size: 0.9rem;
+  }
+
+  .sponsors-chips {
+    gap: 0.4rem;
     padding: 0;
   }
 
-  .sponsors-tab-group {
-    gap: 0.4rem;
-    background: none;
+  .sponsors-chip {
+    padding: 0.25rem 0.7rem;
+    font-size: 0.8rem;
   }
 
-  .sponsors-tab-all {
-    display: none;
+  .sponsors-tabs {
+    margin: 1rem 0;
   }
 
   .sponsors-tab-button {
-    background-color: var(--color-yellow-medium);
+    padding: 0.5rem 0.7rem;
     font-size: 0.85rem;
-    padding: 0.35rem 0.7rem;
+  }
+
+  .sponsors-section-title {
+    font-size: 1.4rem;
   }
 
   .sponsors-grid {

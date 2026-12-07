@@ -77,6 +77,9 @@ const SponsorCard = ({
             className="image-block__delete-btn"
             onClick={async () => {
               if (deleting) return;
+              if (!window.confirm(`Delete ${name}? This cannot be undone.`)) {
+                return;
+              }
               setDeleting(true);
               try {
                 await deleteSponsor(sponsorId);

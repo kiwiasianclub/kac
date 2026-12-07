@@ -4,16 +4,20 @@ import { Sponsor } from "../model/sponsors";
 import { deleteImagesByTag, renameImagesByTag } from "../util/imageCleanup";
 import { importSponsorBatch } from "../util/oldSiteSponsors";
 
-const sponsorCategories = ["cbd", "newmarket", "other"] as const;
+const categories = ["cbd", "wider", "other", "newmarket"] as const;
+const kinds = ["food", "entertainment", "clothing", "beauty", "misc"] as const;
+const choices = { category: categories, kind: kinds };
+const requiredFields = ["name", "description", "category"] as const;
+const optionalFields = ["area", "kind"] as const;
+const MAX_AREA_LENGTH = 60;
 
 type SponsorInput = {
   name: string;
   description: string;
-  category: (typeof sponsorCategories)[number];
+  category: (typeof categories)[number];
+  area: string;
+  kind: (typeof kinds)[number];
 };
-
-const isSponsorCategory = (value: string): value is SponsorInput["category"] =>
-  sponsorCategories.includes(value as SponsorInput["category"]);
 
 const sponsorImageTag = (name: string) =>
   `sponsor-${name.toLowerCase().replace(/\s+/g, "-")}`;
@@ -30,9 +34,10 @@ const validateSponsorInput = (
   const data: Partial<SponsorInput> = {};
   const errors: string[] = [];
 
-  for (const field of ["name", "description", "category"] as const) {
+  for (const field of [...requiredFields, ...optionalFields]) {
     if (!(field in input)) {
-      if (!partial) errors.push(`${field} is required.`);
+      const required = (requiredFields as readonly string[]).includes(field);
+      if (!partial && required) errors.push(`${field} is required.`);
       continue;
     }
 
@@ -43,15 +48,18 @@ const validateSponsorInput = (
     }
 
     const trimmedValue = value.trim();
-    if (field === "category") {
-      if (!isSponsorCategory(trimmedValue)) {
-        errors.push("category must be cbd, newmarket, or other.");
-        continue;
-      }
-      data.category = trimmedValue;
-    } else {
-      data[field] = trimmedValue;
+    if (
+      (field === "category" || field === "kind") &&
+      !(choices[field] as readonly string[]).includes(trimmedValue)
+    ) {
+      errors.push(`${field} must be one of: ${choices[field].join(", ")}.`);
+      continue;
     }
+    if (field === "area" && trimmedValue.length > MAX_AREA_LENGTH) {
+      errors.push(`area must be ${MAX_AREA_LENGTH} characters or fewer.`);
+      continue;
+    }
+    Object.assign(data, { [field]: trimmedValue });
   }
 
   if (partial && Object.keys(data).length === 0 && errors.length === 0) {

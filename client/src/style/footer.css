@@ -105,6 +105,12 @@ body {
   margin: 0;
 }
 
+.footer-privacy-link {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .footer-logo {
   display: flex;
   align-items: center;

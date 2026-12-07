@@ -11,6 +11,8 @@ import {
   updateCurrentProfileImagePosition,
   deleteGalleryImage,
   downloadGalleryImage,
+  downloadGalleryZip,
+  deleteGalleryImages,
 } from "../controllers/imageController";
 import { upload } from "../middlewares/upload";
 import { adminGuard } from "../middlewares/adminGuard";
@@ -26,6 +28,12 @@ router.get("/tag/:tag", getImageByTag);
 router.patch("/tag/:tag/position", adminGuard, updateImagePositionByTag);
 router.patch("/profile/me/position", updateCurrentProfileImagePosition);
 router.get("/gallery", getGalleryImagesByTagAndYear);
+router.post(
+  "/gallery/zip",
+  express.urlencoded({ extended: false, limit: "1mb" }),
+  downloadGalleryZip
+);
+router.post("/gallery/delete", adminGuard, deleteGalleryImages);
 router.get("/", listImages);
 router.get("/:id/download", downloadGalleryImage);
 router.get("/:id", getImageById);

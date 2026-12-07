@@ -6,10 +6,12 @@ import { useState } from "react";
 
 export type AdminSection =
   | "members"
+  | "statistics"
   | "responses"
   | "events"
   | "pricing"
   | "digital-card"
+  | "images"
   | "colours";
 
 const Admin = () => {

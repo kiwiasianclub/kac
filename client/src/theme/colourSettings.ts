@@ -100,11 +100,7 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "Page background",
         "yellow-light",
         // On phones the What We Do section is see-through, so leave it be.
-        rule(
-          '[data-c="wwd-section"]',
-          { "background-color": "$" },
-          DESKTOP
-        ),
+        rule('[data-c="wwd-section"]', { "background-color": "$" }, DESKTOP),
         background(
           "html, body, .section.bg-yellow-light:not([data-c='wwd-section']), [data-c='event-page'], .instagram, .events-page, .sponsors-page, .sponsors-marquee-track-wrap, .faq-container, .about-page, .past-event-page, .min-h-screen.bg-yellow-light"
         )
@@ -167,10 +163,30 @@ export const COLOUR_GROUPS: ColourGroup[] = [
   {
     name: "Top bar",
     settings: [
-      setting("header-bg", "Top bar background", "yellow-light", background(".header")),
-      setting("header-name", "Club name beside logo", "blue-medium", text('[data-c="club-name"] p')),
-      setting("nav-bg", "Menu bar", "yellow-medium", background('[data-c="nav-bar"]')),
-      setting("nav-pill", "Selected page highlight", "yellow-dark", background("[data-nav-pill]")),
+      setting(
+        "header-bg",
+        "Top bar background",
+        "yellow-light",
+        background(".header")
+      ),
+      setting(
+        "header-name",
+        "Club name beside logo",
+        "blue-medium",
+        text('[data-c="club-name"] p')
+      ),
+      setting(
+        "nav-bg",
+        "Menu bar",
+        "yellow-medium",
+        background('[data-c="nav-bar"]')
+      ),
+      setting(
+        "nav-pill",
+        "Selected page highlight",
+        "yellow-dark",
+        background("[data-nav-pill]")
+      ),
       setting(
         "nav-hover",
         "Hover highlight",
@@ -179,12 +195,19 @@ export const COLOUR_GROUPS: ColourGroup[] = [
           "background-color": "color-mix(in srgb, $ 35%, transparent)",
         })
       ),
-      setting("nav-text", "Menu text", "blue-medium", text('[data-c="nav-bar"] a')),
+      setting(
+        "nav-text",
+        "Menu text",
+        "blue-medium",
+        text('[data-c="nav-bar"] a')
+      ),
       setting(
         "header-join-bg",
         "Join KAC button",
         "yellow-dark",
-        background('[data-c="header-join"]:not(:hover)')
+        background('[data-c="header-join"]:not(:hover)'),
+        // The label turns this colour while the button is hovered.
+        text('[data-c="header-join"]:hover')
       ),
       setting(
         "header-join-text",
@@ -192,8 +215,24 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "blue-medium",
         text('[data-c="header-join"]:not(:hover)')
       ),
-      setting("profile-bg", "Profile button", "yellow-dark", background(".header-profile-trigger")),
-      setting("profile-menu-bg", "Profile drop-down", "#ffffff", background(".header-profile-menu")),
+      setting(
+        "header-join-wings",
+        "Join KAC button horns",
+        "blue-medium",
+        text(".dragon-horns")
+      ),
+      setting(
+        "profile-bg",
+        "Profile button",
+        "yellow-dark",
+        background(".header-profile-trigger")
+      ),
+      setting(
+        "profile-menu-bg",
+        "Profile drop-down",
+        "#ffffff",
+        background(".header-profile-menu")
+      ),
       setting(
         "profile-menu-text",
         "Profile drop-down text",
@@ -205,7 +244,12 @@ export const COLOUR_GROUPS: ColourGroup[] = [
   {
     name: "Phone menu",
     settings: [
-      setting("drawer-bg", "Menu panel", "yellow-dark", background('[data-c="phone-menu"]')),
+      setting(
+        "drawer-bg",
+        "Menu panel",
+        "yellow-dark",
+        background('[data-c="phone-menu"]')
+      ),
       setting(
         "drawer-selected",
         "Selected page highlight",
@@ -216,15 +260,27 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "drawer-text",
         "Menu text",
         "blue-medium",
-        text('[data-c="phone-menu"] :is(nav span, div > a:not(.button-navy), div > button)')
+        text(
+          '[data-c="phone-menu"] :is(nav span, div > a:not(.button-navy), div > button)'
+        )
       ),
-      setting("menu-icon", "Menu icon", "blue-medium", text(".header .header-menu-toggle")),
+      setting(
+        "menu-icon",
+        "Menu icon",
+        "blue-medium",
+        text(".header .header-menu-toggle")
+      ),
     ],
   },
   {
     name: "Home: welcome",
     settings: [
-      setting("hero-welcome", "“Welcome to”", "blue-medium", text('[data-c="hero-welcome"]')),
+      setting(
+        "hero-welcome",
+        "“Welcome to”",
+        "blue-medium",
+        text('[data-c="hero-welcome"]')
+      ),
       setting(
         "hero-initials",
         "First letters (K, A, C)",
@@ -237,13 +293,23 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "blue-light",
         text('[data-c="hero-title"] h1.text-blue-light')
       ),
-      setting("scroll-hint", "Scroll Down arrow", "blue-medium", text('[data-c="scroll-hint"]')),
+      setting(
+        "scroll-hint",
+        "Scroll Down arrow",
+        "blue-medium",
+        text('[data-c="scroll-hint"]')
+      ),
     ],
   },
   {
     name: "Home: What We Do",
     settings: [
-      setting("wwd-bg", "Box", "yellow-dark", background('[data-c="wwd-card"]')),
+      setting(
+        "wwd-bg",
+        "Box",
+        "yellow-dark",
+        background('[data-c="wwd-card"]')
+      ),
       setting(
         "wwd-shadow",
         "Box shadow",
@@ -257,15 +323,35 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "blue-medium",
         text('[data-c="wwd-card"], [data-c="wwd-card"] :is(h2, p)')
       ),
-      setting("wwd-link-bg", "Learn More button", "blue-medium", background('[data-c="wwd-link"]')),
-      setting("wwd-link-text", "Learn More text", "yellow-light", text('[data-c="wwd-link"]')),
+      setting(
+        "wwd-link-bg",
+        "Learn More button",
+        "blue-medium",
+        background('[data-c="wwd-link"]')
+      ),
+      setting(
+        "wwd-link-text",
+        "Learn More text",
+        "yellow-light",
+        text('[data-c="wwd-link"]')
+      ),
     ],
   },
   {
     name: "Home: recent events",
     settings: [
-      setting("slide-bg", "Photo frame", "#ffffff", background('[data-c="slide-card"]')),
-      setting("slide-text", "Photo title", "blue-medium", text('[data-c="slide-card"] h3')),
+      setting(
+        "slide-bg",
+        "Photo frame",
+        "#ffffff",
+        background('[data-c="slide-card"]')
+      ),
+      setting(
+        "slide-text",
+        "Photo title",
+        "blue-medium",
+        text('[data-c="slide-card"] h3')
+      ),
       setting(
         "slide-arrows",
         "Arrows",
@@ -306,8 +392,18 @@ export const COLOUR_GROUPS: ColourGroup[] = [
           "background-color": "color-mix(in srgb, $ 85%, transparent)",
         })
       ),
-      setting("logo-hover-text", "Sponsor hover text", "#ffffff", text('[data-c="sponsor-hover"] p')),
-      setting("logo-name", "Sponsor name", "blue-medium", text('[data-c="sponsor-name"]')),
+      setting(
+        "logo-hover-text",
+        "Sponsor hover text",
+        "#ffffff",
+        text('[data-c="sponsor-hover"] p')
+      ),
+      setting(
+        "logo-name",
+        "Sponsor name",
+        "blue-medium",
+        text('[data-c="sponsor-name"]')
+      ),
       setting(
         "instagram-shadow",
         "Instagram photo shadow",
@@ -326,14 +422,36 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         rule(".sponsors-search-input", { "border-color": "$" })
       ),
       setting(
-        "tabs-bg",
-        "Tab bar",
-        "yellow-medium",
-        rule(".sponsors-tab-group", { "background-color": "$" }, DESKTOP),
-        rule(".sponsors-tab-button", { "background-color": "$" }, PHONE)
+        "chip-border",
+        "Category chip outline",
+        "yellow-dark",
+        rule(".sponsors-chip", { "border-color": "$" })
       ),
-      setting("tabs-active", "Selected tab", "yellow-dark", background(".sponsors-tab-pill")),
-      setting("tabs-text", "Tab text", "blue-medium", text(".sponsors-tab-button")),
+      setting(
+        "chip-active",
+        "Selected chip",
+        "yellow-dark",
+        background('.sponsors-chip[aria-pressed="true"]')
+      ),
+      setting("chip-text", "Chip text", "blue-medium", text(".sponsors-chip")),
+      setting(
+        "tabs-active",
+        "Selected tab underline",
+        "yellow-dark",
+        background(".sponsors-tab-pill")
+      ),
+      setting(
+        "tabs-text",
+        "Tab text",
+        "blue-medium",
+        text(".sponsors-tab-button")
+      ),
+      setting(
+        "tabs-line",
+        "Line under tabs",
+        "yellow-medium",
+        rule(".sponsors-tabs", { "border-bottom-color": "$" })
+      ),
       setting(
         "sponsors-line",
         "Line under headings",
@@ -345,10 +463,30 @@ export const COLOUR_GROUPS: ColourGroup[] = [
   {
     name: "Events page",
     settings: [
-      setting("filter-bg", "Filter buttons", "yellow-medium", background(".events-filter-button:not(.is-active)")),
-      setting("filter-active", "Selected filter", "yellow-dark", background(".events-filter-button.is-active")),
-      setting("filter-text", "Filter text", "blue-medium", text(".events-filter-button")),
-      setting("events-line", "Divider line", "yellow-dark", background(".events-section-divider")),
+      setting(
+        "filter-bg",
+        "Filter buttons",
+        "yellow-medium",
+        background(".events-filter-button:not(.is-active)")
+      ),
+      setting(
+        "filter-active",
+        "Selected filter",
+        "yellow-dark",
+        background(".events-filter-button.is-active")
+      ),
+      setting(
+        "filter-text",
+        "Filter text",
+        "blue-medium",
+        text(".events-filter-button")
+      ),
+      setting(
+        "events-line",
+        "Divider line",
+        "yellow-dark",
+        background(".events-section-divider")
+      ),
       setting(
         "feature-shadow",
         "Upcoming photo shadow",
@@ -376,14 +514,29 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "blue-medium",
         text(".events-card-eyebrow, .events-feature-title, .events-past-title")
       ),
-      setting("gallery-button-bg", "Gallery “more” button", "blue-medium", background(".past-event-more-button")),
-      setting("gallery-button-text", "Gallery “more” text", "#ffffff", text(".past-event-more-button")),
+      setting(
+        "gallery-button-bg",
+        "Gallery “more” button",
+        "blue-medium",
+        background(".past-event-more-button")
+      ),
+      setting(
+        "gallery-button-text",
+        "Gallery “more” text",
+        "#ffffff",
+        text(".past-event-more-button")
+      ),
     ],
   },
   {
     name: "Single event page",
     settings: [
-      setting("detail-card", "Sign-up box", "#ffffff", background('[data-c="signup-card"]')),
+      setting(
+        "detail-card",
+        "Sign-up box",
+        "#ffffff",
+        background('[data-c="signup-card"]')
+      ),
       setting(
         "detail-shadow",
         "Box shadow",
@@ -395,7 +548,9 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "detail-text",
         "Box text",
         "blue-medium",
-        text('[data-c="signup-card"], [data-c="signup-card"] :is(p, h2, h3, h5, label)')
+        text(
+          '[data-c="signup-card"], [data-c="signup-card"] :is(p, h2, h3, h5, label)'
+        )
       ),
       setting(
         "detail-lines",
@@ -411,7 +566,12 @@ export const COLOUR_GROUPS: ColourGroup[] = [
   {
     name: "About page",
     settings: [
-      setting("exec-card", "Team card", "#f2f2f2", background(".executive-card__top")),
+      setting(
+        "exec-card",
+        "Team card",
+        "#f2f2f2",
+        background(".executive-card__top")
+      ),
       setting(
         "exec-shadow",
         "Team card shadow",
@@ -419,9 +579,24 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         shadow(".executive-card__top", "10px 10px 0", DESKTOP),
         shadow(".executive-card__top", "6px 6px 0", PHONE)
       ),
-      setting("exec-photo", "Behind the photo", "blue-medium", background(".executive-card__media")),
-      setting("exec-text", "Name and role", "blue-medium", text(".executive-card__identity")),
-      setting("exec-popup", "Pop-up background", "yellow-dark", background(".exec-preview-dialog")),
+      setting(
+        "exec-photo",
+        "Behind the photo",
+        "blue-medium",
+        background(".executive-card__media")
+      ),
+      setting(
+        "exec-text",
+        "Name and role",
+        "blue-medium",
+        text(".executive-card__identity")
+      ),
+      setting(
+        "exec-popup",
+        "Pop-up background",
+        "yellow-dark",
+        background(".exec-preview-dialog")
+      ),
       setting(
         "exec-popup-text",
         "Pop-up text",
@@ -435,7 +610,12 @@ export const COLOUR_GROUPS: ColourGroup[] = [
   {
     name: "Contact page",
     settings: [
-      setting("contact-bg", "Form box", "#ffffff", background('[data-c="contact-card"]')),
+      setting(
+        "contact-bg",
+        "Form box",
+        "#ffffff",
+        background('[data-c="contact-card"]')
+      ),
       setting(
         "contact-shadow",
         "Form box shadow",
@@ -446,7 +626,9 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "contact-text",
         "Form text",
         "blue-medium",
-        text('[data-c="contact-card"] :is(p:not(.form-error), label, input, textarea)')
+        text(
+          '[data-c="contact-card"] :is(p:not(.form-error), label, input, textarea)'
+        )
       ),
       setting(
         "contact-lines",
@@ -454,15 +636,30 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "yellow-dark",
         rule(".contact-underline-input", { "border-bottom-color": "$" })
       ),
-      setting("contact-chip", "“Required” label", "yellow-light", background(".contact-required-chip")),
+      setting(
+        "contact-chip",
+        "“Required” label",
+        "yellow-light",
+        background(".contact-required-chip")
+      ),
     ],
   },
   {
     name: "FAQ page",
     settings: [
       setting("faq-bg", "Questions box", "#ffffff", background(".faq-list")),
-      setting("faq-shadow", "Box shadow", "yellow-medium", shadow(".faq-list", "8px 8px 0")),
-      setting("faq-text", "Questions and answers", "blue-medium", text(".faq-item")),
+      setting(
+        "faq-shadow",
+        "Box shadow",
+        "yellow-medium",
+        shadow(".faq-list", "8px 8px 0")
+      ),
+      setting(
+        "faq-text",
+        "Questions and answers",
+        "blue-medium",
+        text(".faq-item")
+      ),
       setting(
         "faq-lines",
         "Dividers",
@@ -474,8 +671,18 @@ export const COLOUR_GROUPS: ColourGroup[] = [
   {
     name: "Join page",
     settings: [
-      setting("join-bg", "Page background", "yellow-light", background(".join-page")),
-      setting("join-banner", "Top banner", "blue-medium", background(".join-banner")),
+      setting(
+        "join-bg",
+        "Page background",
+        "yellow-light",
+        background(".join-page")
+      ),
+      setting(
+        "join-banner",
+        "Top banner",
+        "blue-medium",
+        background(".join-banner")
+      ),
       setting(
         "join-banner-text",
         "Banner text",
@@ -483,21 +690,41 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         text(".join-title, .join-subtitle, .join-home")
       ),
       setting("join-card", "Form box", "#ffffff", background(".join-card")),
-      setting("join-text", "Form text", "blue-medium", text(".join-card, .join-card .join-control")),
+      setting(
+        "join-text",
+        "Form text",
+        "blue-medium",
+        text(".join-card, .join-card .join-control")
+      ),
       setting(
         "join-line",
         "Line under headings",
         "yellow-dark",
         rule(".join-card .join-heading", { "border-bottom-color": "$" })
       ),
-      setting("join-button", "Submit button", "blue-medium", background(".join-submit:not(:hover)")),
-      setting("join-button-text", "Submit button text", "yellow-light", text(".join-submit:not(:hover)")),
+      setting(
+        "join-button",
+        "Submit button",
+        "blue-medium",
+        background(".join-submit:not(:hover)")
+      ),
+      setting(
+        "join-button-text",
+        "Submit button text",
+        "yellow-light",
+        text(".join-submit:not(:hover)")
+      ),
     ],
   },
   {
     name: "Profile page",
     settings: [
-      setting("profile-box", "Boxes", "#ffffff", background('[data-c="profile-card"]')),
+      setting(
+        "profile-box",
+        "Boxes",
+        "#ffffff",
+        background('[data-c="profile-card"]')
+      ),
       setting(
         "profile-shadow",
         "Box shadow",
@@ -508,7 +735,9 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "profile-text",
         "Text",
         "blue-medium",
-        text('[data-c="profile-card"], [data-c="profile-card"] :is(h2, h3, .join-form)')
+        text(
+          '[data-c="profile-card"], [data-c="profile-card"] :is(h2, h3, .join-form)'
+        )
       ),
     ],
   },
@@ -516,15 +745,30 @@ export const COLOUR_GROUPS: ColourGroup[] = [
     name: "Footer",
     settings: [
       setting("footer-bg", "Background", "yellow-dark", background(".footer")),
-      setting("footer-headings", "Headings", "blue-medium", text(".footer-column h3")),
+      setting(
+        "footer-headings",
+        "Headings",
+        "blue-medium",
+        text(".footer-column h3")
+      ),
       setting(
         "footer-links",
         "Links",
         "#062c54",
         text(".footer-column a:not(.footer-social-circle)")
       ),
-      setting("footer-circle", "Social circles", "#ffffff", background(".footer-social-circle:not(:hover)")),
-      setting("footer-icon", "Social icons", "blue-medium", text(".footer-column a.footer-social-circle")),
+      setting(
+        "footer-circle",
+        "Social circles",
+        "#ffffff",
+        background(".footer-social-circle:not(:hover)")
+      ),
+      setting(
+        "footer-icon",
+        "Social icons",
+        "blue-medium",
+        text(".footer-column a.footer-social-circle")
+      ),
       setting(
         "footer-circle-hover",
         "Social circle hover",
@@ -537,7 +781,12 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "#ffffff",
         rule(".footer-bottom", { "border-top-color": "$" })
       ),
-      setting("footer-bottom", "Bottom logo and ©", "blue-medium", text(".footer-bottom")),
+      setting(
+        "footer-bottom",
+        "Bottom logo and ©",
+        "blue-medium",
+        text(".footer-bottom")
+      ),
     ],
   },
 ];
