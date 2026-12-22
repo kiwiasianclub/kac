@@ -1,18 +1,26 @@
-// The server only accepts files up to 5MB, so camera photos that are bigger
-// get shrunk in the browser first. Anything smaller is sent untouched, so
-// the photo isn't compressed twice.
+// The server only accepts files up to 5MB, and its small machine runs out of
+// memory decoding very large pictures. So photos that are heavy (over 5MB) or
+// very large in pixels (a full-size camera photo exported small) get shrunk in
+// the browser first. Anything else is sent untouched, so it isn't compressed
+// twice.
 const MAX_BYTES = 4.6 * 1024 * 1024;
 const MAX_SIDE = 3200;
 const QUALITIES = [0.95, 0.92, 0.88, 0.82];
 
 export async function shrinkPhoto(file: File): Promise<File> {
-  if (file.type === "image/gif" || file.size <= MAX_BYTES) return file;
+  if (file.type === "image/gif") return file;
 
   try {
     const bitmap = await createImageBitmap(file, {
       imageOrientation: "from-image",
     });
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const longest = Math.max(bitmap.width, bitmap.height);
+    if (file.size <= MAX_BYTES && longest <= MAX_SIDE) {
+      bitmap.close();
+      return file;
+    }
+
+    const scale = Math.min(1, MAX_SIDE / longest);
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);

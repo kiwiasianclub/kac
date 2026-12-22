@@ -180,13 +180,13 @@ const Header = () => {
               )}
             </Link>
           ) : (
-            <a
+            <Link
               aria-label="Sign in"
               className="flex items-center text-blue-medium/35"
-              href="/api/auth/google"
+              to="/login"
             >
               <CircleUserRound aria-hidden="true" size={38} strokeWidth={1.5} />
-            </a>
+            </Link>
           ))}
       </div>
 
@@ -336,13 +336,13 @@ const Header = () => {
             </div>
           ) : (
             <DragonHorns>
-              <a
-                href="/api/auth/google"
+              <Link
+                to="/login?mode=signup"
                 data-c="header-join"
                 className="text-decoration-none text-xl text--blue-medium uppercase whitespace-nowrap rounded-full bg-yellow-dark hover:bg-blue-medium hover:text-yellow-dark duration-0.3 transition px-6! xl:px-8! py-2!"
               >
-                Join KAC!
-              </a>
+                Join / Sign in
+              </Link>
             </DragonHorns>
           ))}
       </div>

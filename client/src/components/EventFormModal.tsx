@@ -20,6 +20,7 @@ const emptyForm = {
   capacity: "",
   price: "0",
   releaseDatetime: "",
+  infoReleaseDatetime: "",
   registrationRequired: true,
   groupBuddyEnabled: true,
   dietaryRequirementsEnabled: true,
@@ -82,6 +83,12 @@ const toFormState = (event?: CreatedEvent | null) =>
         capacity: event.capacity != null ? String(event.capacity) : "",
         price: String(event.price ?? 0),
         releaseDatetime: toDateTimeLocal(event.releaseDatetime),
+        // events saved before this field existed were shown from releaseDatetime
+        infoReleaseDatetime: toDateTimeLocal(
+          event.infoReleaseDatetime === undefined
+            ? event.releaseDatetime
+            : event.infoReleaseDatetime
+        ),
         registrationRequired: event.registrationRequired !== false,
         groupBuddyEnabled: event.groupBuddyEnabled !== false,
         dietaryRequirementsEnabled: event.dietaryRequirementsEnabled !== false,
@@ -179,10 +186,27 @@ export default function EventFormModal({
       const release = new Date(form.releaseDatetime);
       const eventDate = new Date(form.datetime);
       if (release.getTime() > eventDate.getTime()) {
-        setError("Release date can't be after the event itself.");
+        setError("Sign ups can't open after the event itself.");
         return;
       }
       releaseDatetime = release.toISOString();
+    }
+
+    let infoReleaseDatetime: string | null = null;
+    if (form.infoReleaseDatetime.trim() !== "") {
+      const info = new Date(form.infoReleaseDatetime);
+      const eventDate = new Date(form.datetime);
+      if (info.getTime() > eventDate.getTime()) {
+        setError("The event info can't be released after the event itself.");
+        return;
+      }
+      if (releaseDatetime && info.getTime() > Date.parse(releaseDatetime)) {
+        setError(
+          "Event info has to be released on or before the sign ups release."
+        );
+        return;
+      }
+      infoReleaseDatetime = info.toISOString();
     }
 
     const base = {
@@ -209,12 +233,14 @@ export default function EventFormModal({
           ...base,
           capacity,
           releaseDatetime,
+          infoReleaseDatetime,
         };
         saved = await updateEvent(event._id, payload);
       } else {
         const payload: Event = { ...base };
         if (capacity !== null) payload.capacity = capacity;
         if (releaseDatetime !== null) payload.releaseDatetime = releaseDatetime;
+        payload.infoReleaseDatetime = infoReleaseDatetime;
         saved = await createEvent(payload);
       }
 
@@ -337,7 +363,7 @@ export default function EventFormModal({
                       htmlFor="eventDatetime"
                       className="text-lg font-bold"
                     >
-                      Date &amp; Time
+                      Event Date &amp; Time
                     </label>
                     <RequiredChip />
                   </div>
@@ -354,10 +380,30 @@ export default function EventFormModal({
 
                 <div className="flex flex-col gap-1">
                   <label
+                    htmlFor="eventInfoReleaseDatetime"
+                    className="text-lg font-bold"
+                  >
+                    Event Info Release Date &amp; Time
+                  </label>
+                  <input
+                    id="eventInfoReleaseDatetime"
+                    type="datetime-local"
+                    name="infoReleaseDatetime"
+                    value={form.infoReleaseDatetime}
+                    onChange={handleChange}
+                    className={inputClass}
+                  />
+                  <span className="text-xs text-gray-400">
+                    Leave blank to show immediately.
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label
                     htmlFor="eventReleaseDatetime"
                     className="text-lg font-bold"
                   >
-                    Release Date &amp; Time
+                    Sign Ups Release Date &amp; Time
                   </label>
                   <input
                     id="eventReleaseDatetime"
@@ -368,7 +414,7 @@ export default function EventFormModal({
                     className={inputClass}
                   />
                   <span className="text-xs text-gray-400">
-                    Leave blank to publish immediately.
+                    Leave blank to open when the event is shown.
                   </span>
                 </div>
               </div>
@@ -440,10 +486,6 @@ export default function EventFormModal({
                   <h3 className="text-lg font-bold text-blue-medium">
                     Registration questions
                   </h3>
-                  <p className="text-sm text-gray-500">
-                    Choose what members see in the Details step when signing up.
-                    Questions switched off are hidden from members.
-                  </p>
                 </div>
                 {(
                   [
@@ -484,11 +526,6 @@ export default function EventFormModal({
                     Add Question
                   </button>
                 </div>
-                {form.customQuestions.length === 0 && (
-                  <p className="text-sm text-gray-500">
-                    Add a question for members to answer with text.
-                  </p>
-                )}
                 {form.customQuestions.map((question, index) => {
                   const updateQuestion = (changes: Partial<EventQuestion>) =>
                     setForm((previous) => ({

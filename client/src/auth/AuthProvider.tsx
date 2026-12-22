@@ -10,6 +10,8 @@ export interface GoogleUser {
   emails: { value: string }[];
   photos: { value: string }[];
   hasAccount: boolean;
+  // On the admin's free list and signed in with a verified Google email.
+  freeMembership?: boolean;
   role: Role;
 }
 

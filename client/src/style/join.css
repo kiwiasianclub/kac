@@ -1,7 +1,21 @@
 .join-page {
+  position: relative;
   min-height: 100vh;
+  overflow-x: clip;
   background: var(--color-yellow-light);
   padding-bottom: 64px;
+}
+
+/* The mascot watermark behind the page, same as the profile page. */
+.join-background {
+  position: absolute;
+  /* Starts below the yellow banner, so the mascot sits beside the form. */
+  inset: 300px 0 0;
+  z-index: 0;
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* Banner */
@@ -16,7 +30,7 @@
   min-height: 300px;
   padding: 64px 20px 80px;
   text-align: center;
-  background: var(--color-blue-medium);
+  background: var(--color-yellow-dark);
   border-radius: 0 0 40px 40px;
 }
 
@@ -28,7 +42,7 @@
   font-size: clamp(2.75rem, 9vw, 5.5rem);
   font-weight: 700;
   line-height: 1.05;
-  color: var(--color-yellow-light);
+  color: var(--color-blue-medium);
 }
 
 .join-subtitle {
@@ -37,7 +51,7 @@
   margin: 0;
   font-family: var(--font-alan-sans);
   font-size: clamp(1rem, 2.5vw, 1.25rem);
-  color: var(--color-yellow-light);
+  color: var(--color-blue-medium);
 }
 
 .join-home {
@@ -51,7 +65,7 @@
   min-height: 44px;
   padding: 0 12px;
   font-family: var(--font-alan-sans);
-  color: var(--color-yellow-light);
+  color: var(--color-blue-medium);
 }
 
 /* Card */

@@ -3,10 +3,12 @@ import {
   CalendarDays,
   ChartPie,
   DollarSign,
+  Gift,
   ImageIcon,
   Inbox,
   Link2,
   Palette,
+  Type,
   UsersRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -26,9 +28,11 @@ export default function AdminSidebar({
     { icon: Inbox, label: "Form Responses", value: "responses" },
     { icon: CalendarDays, label: "Events", value: "events" },
     { icon: DollarSign, label: "Membership Price", value: "pricing" },
+    { icon: Gift, label: "Free Membership", value: "free-members" },
     { icon: Link2, label: "Digital Card Link", value: "digital-card" },
     { icon: ImageIcon, label: "Images", value: "images" },
     { icon: Palette, label: "Colours", value: "colours" },
+    { icon: Type, label: "Fonts", value: "fonts" },
   ];
 
   return (

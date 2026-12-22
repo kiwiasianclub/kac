@@ -168,9 +168,9 @@ const MobileMenu = ({
 
             <div className="mt-auto pt-6 pb-10">
               {!isSignedIn && (
-                <a className="button-navy" href="/api/auth/google">
-                  Join Us!
-                </a>
+                <Link className="button-navy" to="/login?mode=signup">
+                  Join / Sign in
+                </Link>
               )}
             </div>
           </motion.div>

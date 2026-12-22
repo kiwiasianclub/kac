@@ -12,7 +12,7 @@ import { ImageBlock } from "../components/image_block/ImageBlock.tsx";
 import kacoSilhouette from "../images/kaco-silhouette.png";
 import ImageSlider from "../components/ImageSlider";
 import kacoVector from "../images/kaco-vector.png";
-import SponsorCard from "../components/SponsorCard";
+import SponsorMarquee from "../components/SponsorMarquee";
 import { useAuth } from "../auth/useAuth.ts";
 import { getSponsors } from "../api/sponsorsApi";
 import { getContent, updateContent } from "../api/contentApi";
@@ -28,11 +28,7 @@ import { WhatWeDoText } from "../components/WhatWeDoText";
 import { InstagramSection } from "../components/InstagramSection";
 import { ScrollHint } from "../components/ScrollHint";
 
-const FEATURED_SPONSOR_COUNT = 8;
-
-// Mobile stacks the tiles into a staggered 2/3/2 diamond rather than a uniform
-// grid, so the wider middle row breaks out past the rows above and below it.
-const MOBILE_SPONSOR_ROW_SIZES = [2, 3, 2];
+const FEATURED_SPONSOR_COUNT = 24;
 
 const DEFAULT_EVENT_TITLES: Record<string, string> = Object.fromEntries(
   EVENT_PAGE_KEYS.map((pageKey) => [pageKey, pageKey])
@@ -181,28 +177,21 @@ const Home = () => {
     };
   }, []);
 
+  // Every other logo goes in the second row, so both rows are always full.
   const sponsorRows = [
-    featuredSponsors.slice(0, FEATURED_SPONSOR_COUNT / 2),
-    featuredSponsors.slice(FEATURED_SPONSOR_COUNT / 2),
+    featuredSponsors.filter((_, index) => index % 2 === 0),
+    featuredSponsors.filter((_, index) => index % 2 === 1),
   ];
-
-  const mobileSponsorRows = MOBILE_SPONSOR_ROW_SIZES.map((size, rowIndex) => {
-    const start = MOBILE_SPONSOR_ROW_SIZES.slice(0, rowIndex).reduce(
-      (total, count) => total + count,
-      0
-    );
-    return featuredSponsors.slice(start, start + size);
-  });
 
   const joinUsButton =
     !loading && !isSignedIn ? (
-      <a href="/api/auth/google" className="button whitespace-nowrap">
+      <Link to="/login?mode=signup" className="button whitespace-nowrap">
         Join Us!
-      </a>
+      </Link>
     ) : null;
 
   return (
-    <div className="mb-40">
+    <div className="lg:mb-24">
       <ScrollHint onClick={scrollPastHero} />
 
       {/** HERO */}
@@ -355,7 +344,6 @@ const Home = () => {
             fallbackSrc={kacoSilhouette}
             alt="Events"
             className="events-watermark"
-            style={{ transform: "scaleX(-1)" }}
             editable={false}
           />
         </div>
@@ -374,6 +362,7 @@ const Home = () => {
             onSaveTitle={handleTitleSave}
             focusKey={focusSlide}
             onCentreChange={rememberCentre}
+            autoAdvanceMs={3000}
           />
         </div>
 
@@ -417,49 +406,21 @@ const Home = () => {
 
       {/** SPONSORS */}
       <section className="section bg-yellow-light">
-        <div className="mobile-shell justify-self-center mt-8">
+        <div className="mobile-shell justify-self-center mt-8 lg:w-[calc(60vw+17rem)]">
           <h2
             data-c="heading"
-            className="-mt-8! max-lg:-mt-[45px]! pl-4 uppercase font-monospace text-[1.8rem] lg:text-[2.6rem] font-medium"
+            className="-mt-8! max-lg:-mt-[45px]! text-center uppercase font-monospace text-[1.8rem] lg:text-[2.6rem] font-medium"
           >
             Our Sponsors:
           </h2>
+        </div>
 
-          {/** Mobile - logo tiles in a staggered 2/3/2 stack, each row centred */}
-          <div className="flex flex-col items-center gap-[14px] pt-[22px] pb-0 lg:hidden">
-            {mobileSponsorRows.map((row, rowIndex) => (
-              <div key={rowIndex} className="flex justify-center gap-[14px]">
-                {row.map((sponsor) => (
-                  <div key={sponsor.name} className="w-[27.2vw] max-w-[145px]">
-                    <SponsorCard
-                      compact
-                      name={sponsor.name}
-                      description={sponsor.description}
-                    />
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-
-          {/** Desktop - two staggered rows of four */}
-          <div className="hidden lg:block">
-            {sponsorRows.map((row, rowIndex) => (
-              <div
-                key={rowIndex}
-                className={`${rowIndex === 0 ? "pl-16" : "pl-32"} py-8 flex flex-row gap-12`}
-              >
-                {row.map((sponsor) => (
-                  <div key={sponsor.name} className="w-[15vw]">
-                    <SponsorCard
-                      name={sponsor.name}
-                      description={sponsor.description}
-                    />
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
+        {/** Two rows of logos that slide sideways, across the full width. */}
+        <div className="lg:hidden">
+          <SponsorMarquee rows={sponsorRows} compact />
+        </div>
+        <div className="hidden lg:block">
+          <SponsorMarquee rows={sponsorRows} />
         </div>
         <div className="mobile-shell text-xl lg:text-2xl py-8 max-lg:pt-[47px] max-lg:pb-8 max-lg:text-center w-fit justify-self-center">
           <a href="/sponsors" className="button">

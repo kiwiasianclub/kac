@@ -90,9 +90,6 @@ export default function EventSignupsSection() {
             <label className="admin-field-label" htmlFor="admin-event">
               Choose an event
             </label>
-            <p className="admin-helper-text">
-              View registrations for upcoming and past events.
-            </p>
           </div>
         </div>
 

@@ -1,5 +1,12 @@
-import { ImageBlock } from "./image_block/ImageBlock";
+import { TitleMascot } from "./TitleMascot";
 import "../style/page-title.css";
+
+// "FREQUENTLY ASKED QUESTIONS" -> "frequently-asked-questions"
+const nameFor = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 
 const PageTitle = ({ title }: { title: string }) => {
   return (
@@ -7,7 +14,7 @@ const PageTitle = ({ title }: { title: string }) => {
       <section className="page-title-section">
         <div className="page-title-inner">
           <div className="page-title-image">
-            <ImageBlock pageKey="title" alt="Club Mascot" editable={true} />
+            <TitleMascot name={nameFor(title)} />
           </div>
           <h1
             className={`page-title-heading${

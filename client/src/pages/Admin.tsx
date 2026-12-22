@@ -10,9 +10,11 @@ export type AdminSection =
   | "responses"
   | "events"
   | "pricing"
+  | "free-members"
   | "digital-card"
   | "images"
-  | "colours";
+  | "colours"
+  | "fonts";
 
 const Admin = () => {
   const [activeSection, setActiveSection] = useState<AdminSection>("members");

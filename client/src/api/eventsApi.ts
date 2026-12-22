@@ -18,6 +18,9 @@ export interface Event {
   capacity?: number;
   price?: number;
   releaseDatetime?: string;
+  infoReleaseDatetime?: string | null;
+  photosPublished?: boolean | null;
+  photosPublishAt?: string | null;
   registrationRequired?: boolean;
   groupBuddyEnabled?: boolean;
   dietaryRequirementsEnabled?: boolean;
@@ -36,9 +39,13 @@ export interface EventsByTime {
   past: CreatedEvent[];
 }
 
-export type EventUpdate = Omit<Event, "capacity" | "releaseDatetime"> & {
+export type EventUpdate = Omit<
+  Event,
+  "capacity" | "releaseDatetime" | "infoReleaseDatetime"
+> & {
   capacity?: number | null;
   releaseDatetime?: string | null;
+  infoReleaseDatetime?: string | null;
 };
 
 export function getAllEvents(): Promise<EventsByTime> {
@@ -62,6 +69,26 @@ export const updateEvent = async (
   event: EventUpdate
 ): Promise<CreatedEvent> => {
   const res = await api.put(`/events/${id}`, event);
+  return res.data;
+};
+
+export const setGallerySort = async (
+  id: string,
+  gallerySort: string
+): Promise<void> => {
+  await api.put(`/events/${id}`, { gallerySort });
+};
+
+// Publish now ({ published: true }), schedule ({ published: false, publishAt })
+// or hide again ({ published: false }).
+export const setPhotoPublishing = async (
+  id: string,
+  change: { published: boolean; publishAt?: string | null }
+): Promise<CreatedEvent> => {
+  const res = await api.put(`/events/${id}`, {
+    photosPublished: change.published,
+    photosPublishAt: change.publishAt ?? null,
+  });
   return res.data;
 };
 

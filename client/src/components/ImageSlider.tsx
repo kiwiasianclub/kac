@@ -19,6 +19,8 @@ interface ImageSliderProps {
   /** Which photo to bring to the centre, e.g. one just added. */
   focusKey?: string | null;
   onCentreChange?: (pageKey: string) => void;
+  /** Move to the next photo by itself after this many milliseconds. */
+  autoAdvanceMs?: number;
 }
 
 /** Trackpad travel, in pixels, that moves the carousel on by one photo. */
@@ -115,6 +117,7 @@ const ImageSlider = ({
   onSaveTitle,
   focusKey,
   onCentreChange,
+  autoAdvanceMs,
 }: ImageSliderProps) => {
   const total = pageKeys.length;
   // Which photo is centred. It is fractional while being swiped, and keeps
@@ -165,6 +168,41 @@ const ImageSlider = ({
       ? heading.current
       : Math.round(position.get());
     glideTo(from + by);
+  };
+
+  // Moves on by itself, but waits while someone is pointing at it, typing in
+  // it, or has the page in another tab. Any move (arrows, dots, swipes) starts
+  // the wait again.
+  const [pointing, setPointing] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [pageHidden, setPageHidden] = useState(() => document.hidden);
+
+  useEffect(() => {
+    const update = () => setPageHidden(document.hidden);
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  const holding = pointing || focused || pageHidden;
+  useEffect(() => {
+    if (!autoAdvanceMs || total < 2 || holding) return;
+    const reduced = globalThis.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reduced.matches) return;
+    const timer = setTimeout(() => step(1), autoAdvanceMs);
+    return () => clearTimeout(timer);
+    // step only uses refs and the motion value, so it is safe to leave out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex, holding, autoAdvanceMs, total]);
+
+  const hold = {
+    onPointerEnter: () => setPointing(true),
+    onPointerLeave: () => setPointing(false),
+    onFocus: () => setFocused(true),
+    onBlur: (event: React.FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        setFocused(false);
+      }
+    },
   };
 
   // Jump to a requested photo; also keeps the centre valid if one is removed.
@@ -226,7 +264,10 @@ const ImageSlider = ({
 
   return (
     <>
-      <div className="relative aspect-[10/7] h-auto w-full lg:aspect-auto lg:h-full">
+      <div
+        className="relative aspect-[10/7] h-auto w-full lg:aspect-auto lg:h-full"
+        {...hold}
+      >
         {/* Swipe or drag anywhere over the photos. pan-y leaves vertical page
             scrolling to the browser on touch screens. */}
         <motion.div
@@ -317,7 +358,10 @@ const ImageSlider = ({
        * normal flow, below the absolutely positioned cards, so they never land
        * on top of a caption. On desktop they sit along the bottom edge of the
        * carousel, under the centre card. */}
-      <div className="relative z-20 flex flex-wrap justify-center gap-2 px-4 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-2 lg:gap-3">
+      <div
+        className="relative z-20 flex flex-wrap justify-center gap-2 px-4 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-2 lg:gap-3"
+        {...hold}
+      >
         {pageKeys.map((pageKey, index) => (
           <button
             key={pageKey}

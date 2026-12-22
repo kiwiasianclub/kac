@@ -8,6 +8,8 @@ import PageTitle from "../components/PageTitle";
 
 import CreateEventModal from "../components/CreateEventModal.tsx";
 import { ImageBlock } from "../components/image_block/ImageBlock";
+import { FallbackImageBlock } from "../components/FallbackImageBlock";
+import { photosArePublic, thumbnailTag } from "../util/photoPublishing";
 
 import { getAllEvents } from "../api/eventsApi";
 import type { CreatedEvent, EventsByTime } from "../api/eventsApi";
@@ -209,12 +211,19 @@ const Events = () => {
                   to={`/events/${event._id}`}
                 >
                   <div className="events-past-image">
-                    <ImageBlock
-                      pageKey={event.imageUrl}
+                    {/* The event's thumbnail, or its poster until it has one */}
+                    <FallbackImageBlock
+                      pageKey={thumbnailTag(event._id)}
+                      fallbackTag={event.imageUrl}
                       alt={event.title}
                       style={{ width: "100%", height: "100%" }}
                       editable={true}
                     />
+                    <span className="events-past-view" aria-hidden="true">
+                      <span className="events-past-view__pill">
+                        {photosArePublic(event) ? "View Gallery" : "View Event"}
+                      </span>
+                    </span>
                   </div>
                   <div className="events-past-copy">
                     <p className="events-card-eyebrow">

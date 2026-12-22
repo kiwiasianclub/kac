@@ -84,25 +84,22 @@
   min-height: 5rem;
 }
 
-.image-block__spinner {
-  width: 2rem;
-  height: 2rem;
-  border: 0.2rem solid
-    color-mix(in srgb, var(--color-blue-medium) 25%, transparent);
-  border-top-color: var(--color-blue-medium);
-  border-radius: 50%;
-  animation: image-block-spin 0.8s linear infinite;
+.image-block__img-ready {
+  animation: image-block-fade-in 0.25s ease-out;
 }
 
-@keyframes image-block-spin {
+@keyframes image-block-fade-in {
+  from {
+    opacity: 0;
+  }
   to {
-    transform: rotate(360deg);
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .image-block__spinner {
-    animation-duration: 2s;
+  .image-block__img-ready {
+    animation: none;
   }
 }
 

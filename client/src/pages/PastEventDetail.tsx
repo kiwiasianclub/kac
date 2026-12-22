@@ -1,25 +1,36 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Download, ImagePlus, Trash2 } from "lucide-react";
+import { Download, ImagePlus, Pin, PinOff, Trash2 } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import {
   deleteGalleryImage,
   deleteGalleryImages,
   downloadGalleryZip,
-  postGalleryImage,
+  pinGalleryImages,
 } from "../api/imageApi";
-import { shrinkPhoto } from "../util/shrinkPhoto";
+import { enqueueUploads, onPhotoUploaded } from "../upload/uploadQueue";
 import { PastEventLightbox } from "../components/PastEventLightbox";
 import PastEventGallery from "../components/PastEventGallery";
-import type { GalleryImage } from "../util/gallery";
+import { FallbackImageBlock } from "../components/FallbackImageBlock";
+import PhotoPublishControls from "../components/PhotoPublishControls";
+import type { PublishChange } from "../components/PhotoPublishControls";
+import { thumbnailTag } from "../util/photoPublishing";
+import {
+  GALLERY_SORTS,
+  sortGallery,
+  type GalleryImage,
+  type GallerySort,
+} from "../util/gallery";
 import "../style/common.css";
 import "../style/past-event-detail.css";
 import "../style/events.css";
+import "../style/upload-tray.css";
 
 const PHOTOS_PER_LOAD = 30;
 
 type EventRecord = {
+  _id: string;
   id: string;
   slug: string;
   title: string;
@@ -28,64 +39,91 @@ type EventRecord = {
   location: string;
   datetime: string;
   status?: string | null;
+  gallerySort?: GallerySort;
+  photosPublished?: boolean | null;
+  photosPublishAt?: string | null;
 };
 
 interface PastEventDetailProps {
   event: EventRecord;
   gallery: GalleryImage[];
+  galleryLoading?: boolean;
   adminActions?: ReactNode;
   onGalleryChanged: () => Promise<void>;
+  onSortChange?: (mode: GallerySort) => Promise<void>;
+  onPublishingChange?: (change: PublishChange) => Promise<void>;
 }
 
 const PastEventDetail = ({
   event,
   gallery,
+  galleryLoading = false,
   adminActions,
   onGalleryChanged,
+  onSortChange,
+  onPublishingChange,
 }: PastEventDetailProps) => {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const { role } = useAuth();
   const isAdmin = role === "admin";
   const [shown, setShown] = useState(PHOTOS_PER_LOAD);
-  const [progress, setProgress] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
 
-  const visiblePhotos = gallery.slice(0, shown);
-  const remaining = gallery.length - visiblePhotos.length;
+  // Pinned photos first, then the order chosen for this event.
+  const photos = sortGallery(gallery, event.gallerySort);
+  const visiblePhotos = photos.slice(0, shown);
+  const remaining = photos.length - visiblePhotos.length;
+  const withoutTime = gallery.filter((photo) => !photo.takenAt).length;
 
   const reasonFor = (error: unknown) => {
     if (typeof error === "string") return error;
     return error instanceof Error ? error.message : "Upload failed";
   };
 
-  const addPhotos = async (files: File[]) => {
-    const year = new Date(event.datetime).getFullYear();
-    const failed: string[] = [];
+  const year = new Date(event.datetime).getFullYear();
+
+  // The queue uploads in the background (see UploadTray), so this only hands
+  // the photos over.
+  const addPhotos = (files: File[]) => {
     setUploadError(null);
-
-    // One at a time, so the server is not handling them all at once.
-    for (const [index, file] of files.entries()) {
-      setProgress(`Uploading ${index + 1} of ${files.length}...`);
-      try {
-        await postGalleryImage(await shrinkPhoto(file), event.title, year);
-      } catch (error) {
-        failed.push(`${file.name} (${reasonFor(error)})`);
-      }
+    const skipped = enqueueUploads(files, event.title, year);
+    if (skipped) {
+      setUploadError(
+        `${skipped} ${skipped === 1 ? "file was" : "files were"} not a supported photo.`
+      );
     }
-
-    try {
-      await onGalleryChanged();
-    } catch {
-      failed.push("Refresh the page to see the new photos");
-    }
-
-    setProgress(null);
-    if (failed.length) setUploadError(`Problem with: ${failed.join(", ")}`);
   };
+
+  // Show new photos as they arrive, a moment after the last one lands.
+  const refreshLater = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  const changed = useRef(onGalleryChanged);
+  useEffect(() => {
+    changed.current = onGalleryChanged;
+  });
+  useEffect(() => {
+    const stop = onPhotoUploaded((item) => {
+      if (item.eventTitle !== event.title || item.year !== year) return;
+      clearTimeout(refreshLater.current);
+      refreshLater.current = setTimeout(() => {
+        changed
+          .current()
+          .catch(() =>
+            setUploadError("Refresh the page to see the new photos")
+          );
+      }, 1200);
+    });
+    return () => {
+      stop();
+      clearTimeout(refreshLater.current);
+    };
+  }, [event.title, year]);
 
   const removePhoto = async (id: string) => {
     if (!window.confirm("Delete this photo?")) return;
@@ -95,6 +133,27 @@ const PastEventDetail = ({
       await onGalleryChanged();
     } catch (error) {
       setUploadError(`Could not delete: ${reasonFor(error)}`);
+    }
+  };
+
+  const setPinned = async (ids: string[], pinned: boolean) => {
+    setUploadError(null);
+    try {
+      await pinGalleryImages(ids, pinned);
+      await onGalleryChanged();
+    } catch (error) {
+      setUploadError(
+        `Could not ${pinned ? "pin" : "unpin"}: ${reasonFor(error)}`
+      );
+    }
+  };
+
+  const changeSort = async (mode: GallerySort) => {
+    setUploadError(null);
+    try {
+      await onSortChange?.(mode);
+    } catch (error) {
+      setUploadError(`Could not change the order: ${reasonFor(error)}`);
     }
   };
 
@@ -165,31 +224,92 @@ const PastEventDetail = ({
         </div>
         <p className="past-event-subtitle">{formattedDate}</p>
         <h1 className="past-event-title">{event.title}</h1>
-        {gallery.length > 0 && (
+        {gallery.length > 0 && !galleryLoading && (
           <p className="past-event-count">
             {gallery.length} {gallery.length === 1 ? "photo" : "photos"}
           </p>
         )}
 
         {isAdmin && (
-          <div className="mb-4 flex flex-col items-start gap-2">
-            <label className="events-pill-button events-pill-button--outline cursor-pointer">
-              <ImagePlus size={16} aria-hidden="true" />
-              <span>{progress ?? "Add Photos"}</span>
-              <input
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                className="sr-only"
-                disabled={progress !== null}
-                onChange={(e) => {
-                  const files = Array.from(e.target.files ?? []);
-                  e.target.value = "";
-                  if (files.length) void addPhotos(files);
-                }}
-              />
-            </label>
-            {uploadError && <p className="text-red-700">{uploadError}</p>}
+          <div className="past-admin">
+            <div className="past-admin__thumb">
+              <p className="past-admin__label">Event thumbnail</p>
+              <div className="past-admin__thumb-frame">
+                <FallbackImageBlock
+                  pageKey={thumbnailTag(event._id)}
+                  fallbackTag={event.imageUrl}
+                  alt={`${event.title} thumbnail`}
+                  editable={true}
+                  style={{ width: "100%", height: "100%" }}
+                />
+              </div>
+            </div>
+
+            <div className="past-admin__actions">
+              <div className="flex flex-col items-start gap-2">
+                <div
+                  className={`upload-drop${dragging ? " upload-drop--over" : ""}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    const files = Array.from(e.dataTransfer.files);
+                    if (files.length) addPhotos(files);
+                  }}
+                >
+                  <label className="events-pill-button events-pill-button--outline cursor-pointer">
+                    <ImagePlus size={16} aria-hidden="true" />
+                    <span>Add Photos</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []);
+                        e.target.value = "";
+                        if (files.length) addPhotos(files);
+                      }}
+                    />
+                  </label>
+                </div>
+                {uploadError && <p className="text-red-700">{uploadError}</p>}
+              </div>
+
+              {onPublishingChange && (
+                <PhotoPublishControls
+                  event={event}
+                  onChange={onPublishingChange}
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {isAdmin && onSortChange && gallery.length > 1 && (
+          <div className="past-sort">
+            <label htmlFor="gallery-sort">Photo order</label>
+            <select
+              id="gallery-sort"
+              value={event.gallerySort ?? "uploaded"}
+              onChange={(e) => void changeSort(e.target.value as GallerySort)}
+            >
+              {GALLERY_SORTS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {(event.gallerySort ?? "uploaded").startsWith("taken") &&
+              withoutTime > 0 && (
+                <p>
+                  {`${withoutTime} ${withoutTime === 1 ? "photo has" : "photos have"} no time taken, so ${withoutTime === 1 ? "it comes" : "they come"} last.`}
+                </p>
+              )}
           </div>
         )}
 
@@ -204,7 +324,7 @@ const PastEventDetail = ({
                     setSelected(
                       allSelected
                         ? new Set()
-                        : new Set(gallery.map((photo) => photo.id))
+                        : new Set(photos.map((photo) => photo.id))
                     )
                   }
                 >
@@ -222,6 +342,38 @@ const PastEventDetail = ({
                   <Download size={16} aria-hidden="true" />
                   Download
                 </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      className="events-pill-button"
+                      disabled={chosen.length === 0}
+                      onClick={() =>
+                        void setPinned(
+                          chosen.map((photo) => photo.id),
+                          true
+                        )
+                      }
+                    >
+                      <Pin size={16} aria-hidden="true" />
+                      Pin
+                    </button>
+                    <button
+                      type="button"
+                      className="events-pill-button events-pill-button--outline"
+                      disabled={chosen.length === 0}
+                      onClick={() =>
+                        void setPinned(
+                          chosen.map((photo) => photo.id),
+                          false
+                        )
+                      }
+                    >
+                      <PinOff size={16} aria-hidden="true" />
+                      Unpin
+                    </button>
+                  </>
+                )}
                 {isAdmin && (
                   <button
                     type="button"
@@ -259,10 +411,19 @@ const PastEventDetail = ({
             photos={visiblePhotos}
             onOpen={setActiveIndex}
             onDelete={isAdmin ? (id) => void removePhoto(id) : undefined}
+            onPin={
+              isAdmin ? (id, pinned) => void setPinned([id], pinned) : undefined
+            }
             selecting={selecting}
             selected={selected}
             onToggle={toggleSelected}
           />
+        ) : galleryLoading ? (
+          <div className="past-gallery-skeleton" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, index) => (
+              <span key={index} className="past-gallery-skeleton__tile" />
+            ))}
+          </div>
         ) : (
           <p className="past-event-empty">No photos uploaded yet.</p>
         )}
@@ -280,7 +441,7 @@ const PastEventDetail = ({
 
       {activeIndex !== null && (
         <PastEventLightbox
-          images={gallery}
+          images={photos}
           activeIndex={activeIndex}
           onClose={closeViewer}
           onSelectIndex={setActiveIndex}

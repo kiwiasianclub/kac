@@ -3,11 +3,21 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { getEventById } from "../api/eventApi";
-import { deleteEvent } from "../api/eventsApi";
+import {
+  deleteEvent,
+  setGallerySort,
+  setPhotoPublishing,
+} from "../api/eventsApi";
 import type { EventQuestion } from "../api/eventsApi";
-import { getGalleryImages } from "../api/imageApi";
+import { getEventGallery, getGalleryImages } from "../api/imageApi";
 import { useAuth } from "../auth/useAuth";
 import EventFormModal from "../components/EventFormModal";
+import {
+  clearEventCache,
+  readEventCache,
+  writeEventCache,
+} from "../util/eventCache";
+import type { GalleryImage, GallerySort } from "../util/gallery";
 import PastEventDetail from "./PastEventDetail";
 import UpcomingEvent from "./UpcomingEvent";
 
@@ -30,22 +40,22 @@ export type EventRecord = {
   groupBuddyEnabled?: boolean;
   dietaryRequirementsEnabled?: boolean;
   customQuestions?: EventQuestion[];
+  gallerySort?: GallerySort;
+  photosPublished?: boolean | null;
+  photosPublishAt?: string | null;
 };
 
-type GalleryImage = {
-  id: string;
-  originalName?: string;
-  signedUrl: string;
-  uploadedAt?: string;
-};
+// How many photos are sent first. Matches what the page shows before "Load more".
+const FIRST_PHOTOS = 30;
 
 const EventPageWrapper = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { role } = useAuth();
+  const { role, loading: authLoading } = useAuth();
   const [event, setEvent] = useState<EventRecord | null>(null);
   const [galleryImages, setGalleryImages] = useState<GalleryImage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [galleryLoading, setGalleryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -56,32 +66,85 @@ const EventPageWrapper = () => {
     let active = true;
 
     const load = async () => {
-      setLoading(true);
       setError(null);
-      setEvent(null);
-      setGalleryImages([]);
 
       if (!id) {
+        setEvent(null);
+        setGalleryImages([]);
+        setGalleryLoading(false);
         setError("Event not found");
         setLoading(false);
         return;
       }
 
+      // Show what this browser saw last time straight away, then refresh it.
+      const saved = readEventCache<EventRecord, GalleryImage>(id);
+      if (saved) {
+        setEvent(saved.event);
+        setGalleryImages(saved.photos);
+        setGalleryLoading(false);
+        setLoading(false);
+      } else {
+        setLoading(true);
+        setEvent(null);
+        setGalleryImages([]);
+        setGalleryLoading(true);
+      }
+
+      // The photos are asked for at the same time as the event, not after it.
+      // The first screenful comes back on its own, so it shows up quickly
+      // while the full list is still being prepared.
+      const asList = (images: unknown) =>
+        Array.isArray(images) ? (images as GalleryImage[]) : [];
+      const firstPhotos = getEventGallery(id, FIRST_PHOTOS)
+        .then(asList)
+        .catch(() => null);
+      const photosRequest: Promise<GalleryImage[] | null> = getEventGallery(id)
+        .then(asList)
+        .catch(() => null);
+
       try {
         const eventData: EventRecord = await getEventById(id);
         if (!active) return;
         setEvent(eventData);
+        setLoading(false);
 
-        const eventDateTime = new Date(eventData.datetime);
-
-        if (eventDateTime <= new Date()) {
-          const year = eventDateTime.getFullYear();
-          const images = await getGalleryImages(eventData.title, year);
-          if (!active) return;
-          setGalleryImages(Array.isArray(images) ? images : []);
+        if (new Date(eventData.datetime) > new Date()) {
+          setGalleryLoading(false);
+          return;
         }
+
+        const early = await Promise.race([
+          firstPhotos,
+          photosRequest.then(() => undefined),
+        ]);
+        if (!active) return;
+        if (early && early.length > 0) {
+          // Only until the full list arrives; never replaces a longer list.
+          setGalleryImages((current) =>
+            current.length > early.length ? current : early
+          );
+        }
+
+        let images = await photosRequest;
+        if (!active) return;
+        if (images === null) {
+          // Fall back to the older request if the new one did not work.
+          try {
+            const year = new Date(eventData.datetime).getFullYear();
+            const older = await getGalleryImages(eventData.title, year);
+            images = Array.isArray(older) ? older : [];
+          } catch {
+            images = saved?.photos ?? [];
+          }
+          if (!active) return;
+        }
+        setGalleryImages(images);
+        writeEventCache(id, eventData, images);
       } catch (err) {
         if (active) {
+          clearEventCache(id);
+          setEvent(null);
           setError(
             typeof err === "string"
               ? err
@@ -91,7 +154,10 @@ const EventPageWrapper = () => {
           );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setGalleryLoading(false);
+        }
       }
     };
 
@@ -133,6 +199,14 @@ const EventPageWrapper = () => {
     }
   };
 
+  // Members see the poster and details until there are public photos.
+  const showEventInfoOnly =
+    eventDateTime <= now &&
+    !authLoading &&
+    role !== "admin" &&
+    !galleryLoading &&
+    galleryImages.length === 0;
+
   const adminActions =
     role === "admin" ? (
       <div className="flex flex-wrap items-center gap-3">
@@ -162,16 +236,45 @@ const EventPageWrapper = () => {
     <>
       {eventDateTime > now ? (
         <UpcomingEvent key={id} event={event} adminActions={adminActions} />
+      ) : showEventInfoOnly ? (
+        // Nothing to show in a gallery: keep the poster and details up, with
+        // none of the sign-up parts.
+        <UpcomingEvent
+          key={`${id}-info`}
+          event={{ ...event, registrationRequired: false }}
+          adminActions={adminActions}
+        />
       ) : (
         <PastEventDetail
           event={event}
           gallery={galleryImages}
+          galleryLoading={galleryLoading}
           onGalleryChanged={async () => {
             const images = await getGalleryImages(
               event.title,
               eventDateTime.getFullYear()
             );
-            setGalleryImages(Array.isArray(images) ? images : []);
+            const fresh = Array.isArray(images) ? images : [];
+            setGalleryImages(fresh);
+            writeEventCache(event._id, event, fresh);
+          }}
+          onSortChange={async (mode) => {
+            await setGallerySort(event._id, mode);
+            setEvent((previous) =>
+              previous ? { ...previous, gallerySort: mode } : previous
+            );
+          }}
+          onPublishingChange={async (change) => {
+            const saved = await setPhotoPublishing(event._id, change);
+            setEvent((previous) =>
+              previous
+                ? {
+                    ...previous,
+                    photosPublished: saved.photosPublished,
+                    photosPublishAt: saved.photosPublishAt ?? null,
+                  }
+                : previous
+            );
           }}
           adminActions={adminActions}
         />

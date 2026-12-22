@@ -458,6 +458,12 @@ export const COLOUR_GROUPS: ColourGroup[] = [
         "yellow-dark",
         rule(".sponsors-section-title", { "border-bottom-color": "$" })
       ),
+      setting(
+        "membership-card-border",
+        "Membership card outline",
+        "#ffffff",
+        rule(".membership-card-frame", { "border-color": "$" })
+      ),
     ],
   },
   {

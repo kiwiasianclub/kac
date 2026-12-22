@@ -5,7 +5,7 @@ import { Pencil, Trash2 } from "lucide-react";
 
 import { deleteExec } from "../../api/execsApi";
 import { useAuth } from "../../auth/useAuth";
-import { useState } from "react";
+import { useState, type ReactNode, type HTMLAttributes } from "react";
 import { ImageBlock } from "../image_block/ImageBlock";
 import execPlaceholder from "../../images/exec-placeholder.png";
 import {
@@ -21,12 +21,17 @@ interface ExecProps {
 }
 
 interface ExecCardProps {
+  // From SortableList, for admins: makes the card draggable.
+  rowProps?: HTMLAttributes<HTMLElement> & { className: string };
+  controls?: ReactNode;
   onDelete: () => void;
   onOpen: () => void;
   onEdit: () => void;
 }
 
 const ExecCard: React.FC<ExecProps & ExecCardProps & PhotoPosition> = ({
+  rowProps,
+  controls,
   onDelete,
   onOpen,
   onEdit,
@@ -42,7 +47,10 @@ const ExecCard: React.FC<ExecProps & ExecCardProps & PhotoPosition> = ({
   const [deleting, setDeleting] = useState(false);
 
   return (
-    <div className="executive-card">
+    <div
+      {...rowProps}
+      className={`executive-card ${rowProps?.className ?? ""}`.trim()}
+    >
       <div className="executive-card__top z-10">
         <div className="executive-card__media image-block">
           <div className="executive-card__photo" onClick={onOpen}>
@@ -97,6 +105,8 @@ const ExecCard: React.FC<ExecProps & ExecCardProps & PhotoPosition> = ({
             {displayName}
           </h2>
         </div>
+
+        {controls && <div className="executive-card__reorder">{controls}</div>}
       </div>
     </div>
   );

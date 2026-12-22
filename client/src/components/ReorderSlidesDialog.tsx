@@ -94,10 +94,6 @@ export default function ReorderSlidesDialog({
             >
               Reorder carousel photos
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Drag the handle on the right, or use the arrows. The carousel
-              shows the photos in this order, left to right.
-            </p>
           </div>
           <button
             type="button"

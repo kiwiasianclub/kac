@@ -86,6 +86,12 @@ const Footer = () => {
           </div>
         </div>
         <div className="footer-bottom">
+          <div className="footer-tagline">
+            <p>
+              <strong>You're part of the BEST club on campus.</strong>
+            </p>
+            <p>Kiwi Asian Club is a proud member of AESIR.</p>
+          </div>
           <div
             className="footer-logo cursor-pointer"
             onClick={() => (window.location.href = "/")}

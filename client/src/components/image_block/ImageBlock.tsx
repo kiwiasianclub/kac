@@ -26,7 +26,7 @@ interface ImageData {
 
 // Photos that are only ever shown small.
 const SMALL_SLOTS =
-  /^(logo|footer|title|membership-card|mascot-small)$|^sponsor-|^exec-image:/;
+  /^(logo|footer|title|membership-card|mascot-small)$|^title-|^sponsor-|^exec-image:/;
 
 interface ImageBlockProps {
   pageKey: string;
@@ -99,20 +99,18 @@ export function ImageBlock({
       ? { width: imageData.width, height: imageData.height }
       : undefined;
 
-  // Without metadata there is no box to overlay, so the spinner has to occupy
-  // space itself until the image knows its natural size.
+  // Without metadata there is no box to hold the space, so an empty box does
+  // until the image knows its natural size.
   const spinnerIsStandalone = isFetching || !dimensions;
 
+  // No spinner: the space is held quietly and the photo fades in when ready.
   const spinner = (
     <div
       className={`image-block__loading${
         spinnerIsStandalone ? " image-block__loading--standalone" : ""
       }`}
-      role="status"
-      aria-label="Loading image"
-    >
-      <span className="image-block__spinner" aria-hidden="true" />
-    </div>
+      aria-hidden="true"
+    />
   );
 
   return (
@@ -130,6 +128,7 @@ export function ImageBlock({
               src={src}
               alt={alt}
               decoding="async"
+              className={isImageLoading ? undefined : "image-block__img-ready"}
               width={dimensions?.width}
               height={dimensions?.height}
               onLoad={() => setLoadedSrc(src)}

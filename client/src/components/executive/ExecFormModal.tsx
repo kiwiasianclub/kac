@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import PhotoPositionControls from "./PhotoPositionControls";
 
 export interface ExecFormValues {
@@ -35,7 +35,24 @@ export const emptyExecFormValues: ExecFormValues = {
   imageZoom: "1",
 };
 
+const BUILT_IN_GROUPS = [
+  { id: "president", label: "President" },
+  { id: "admin", label: "Admin" },
+  { id: "events", label: "Events" },
+  { id: "public-relations", label: "Public Relations" },
+  { id: "marketing", label: "Marketing" },
+  { id: "aesir-representative", label: "Aesir Representative" },
+];
+
+const NEW_GROUP = "__new__";
+
+// "social-media" -> "Social Media"
+const groupLabel = (id: string) =>
+  id.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+
 interface ExecFormModalProps {
+  // Groups added by admins that are already in use, so they can be reused.
+  customGroups?: string[];
   isOpen: boolean;
   title: string;
   submitLabel: string;
@@ -78,6 +95,7 @@ const renderTextField = (
 );
 
 export default function ExecFormModal({
+  customGroups = [],
   isOpen,
   title,
   submitLabel,
@@ -90,7 +108,25 @@ export default function ExecFormModal({
   onSubmit,
   isSubmitting = false,
 }: Readonly<ExecFormModalProps>) {
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+
+  // Start from the plain dropdown each time the form is opened.
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (!isOpen) setCreatingGroup(false);
+  }
+
   if (!isOpen) return null;
+
+  // The group this executive has now, if it is not one of the choices.
+  const current = values.roleGroup.trim();
+  const knownIds = new Set([
+    ...BUILT_IN_GROUPS.map((group) => group.id),
+    ...customGroups,
+  ]);
+  const extraCurrent =
+    current && !creatingGroup && !knownIds.has(current) ? [current] : [];
 
   const handleOverlayClick = (e: MouseEvent<HTMLDivElement>): void => {
     if (e.target === e.currentTarget) {
@@ -142,22 +178,46 @@ export default function ExecFormModal({
                 <h3 className="text-lg font-bold">Role Group</h3>
                 <select
                   id="roleGroup"
-                  value={values.roleGroup}
-                  onChange={(e) => onChange("roleGroup", e.target.value)}
+                  value={creatingGroup ? NEW_GROUP : values.roleGroup}
+                  onChange={(e) => {
+                    if (e.target.value === NEW_GROUP) {
+                      setCreatingGroup(true);
+                      onChange("roleGroup", "");
+                    } else {
+                      setCreatingGroup(false);
+                      onChange("roleGroup", e.target.value);
+                    }
+                  }}
                   className={inputClassName}
                 >
                   <option value="" className="text-gray-500">
                     -- Please choose a group --
                   </option>
-                  <option value="president">President</option>
-                  <option value="admin">Admin</option>
-                  <option value="events">Events</option>
-                  <option value="public-relations">Public Relations</option>
-                  <option value="marketing">Marketing</option>
-                  <option value="aesir-representative">
-                    Aesir Representative
-                  </option>
+                  {BUILT_IN_GROUPS.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.label}
+                    </option>
+                  ))}
+                  {[...customGroups, ...extraCurrent].map((id) => (
+                    <option key={id} value={id}>
+                      {groupLabel(id)}
+                    </option>
+                  ))}
+                  <option value={NEW_GROUP}>+ Add a new group…</option>
                 </select>
+                {creatingGroup && (
+                  <>
+                    <input
+                      id="newRoleGroup"
+                      type="text"
+                      value={values.roleGroup}
+                      maxLength={40}
+                      placeholder="New group name, e.g. Treasurer"
+                      onChange={(e) => onChange("roleGroup", e.target.value)}
+                      className={inputClassName}
+                    />
+                  </>
+                )}
               </div>
 
               {renderTextField("Ethnicity", "ethnicity", values, onChange)}

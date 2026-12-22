@@ -13,6 +13,7 @@ import {
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import api from "../api/index";
+import { getImageByTag, peekImageByTag } from "../api/imageApi";
 import { getCurrentDigitalCardLink } from "../api/digitalCardApi";
 import { getMembershipPrice } from "../api/membershipPriceApi";
 import {
@@ -30,6 +31,8 @@ import FormDropdown, {
   type DropdownOption,
 } from "../components/join/FormDropdown";
 import FormField from "../components/join/FormField";
+import { ImageBlock } from "../components/image_block/ImageBlock";
+import kacoSilhouette from "../images/kaco-silhouette.png";
 import {
   FACULTY_OPTIONS,
   GENDER_OPTIONS,
@@ -129,6 +132,42 @@ const errorMessage = (error: unknown) => {
 const DEAD_PAYMENT =
   /already been used|already exists for this Google|does not belong/;
 
+// The picture behind the page. It has its own spot in the admin Images tab and
+// uses the mascot background until one is added.
+const JoinBackground = () => {
+  const [tag, setTag] = useState(() => {
+    const known = peekImageByTag<{ signedUrl?: string | null }>("join-bg");
+    return known === null || known.signedUrl ? "join-bg" : "mascot-bg";
+  });
+
+  useEffect(() => {
+    let active = true;
+    getImageByTag("join-bg")
+      .then((data) => {
+        if (active) setTag(data?.signedUrl ? "join-bg" : "mascot-bg");
+      })
+      .catch(() => {
+        if (active) setTag("mascot-bg");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <div className="join-background" aria-hidden="true">
+      <ImageBlock
+        key={tag}
+        pageKey={tag}
+        fallbackSrc={kacoSilhouette}
+        alt=""
+        style={{ width: "100vw", height: "auto" }}
+        editable={false}
+      />
+    </div>
+  );
+};
+
 const PageShell = ({
   title,
   subtitle,
@@ -139,6 +178,7 @@ const PageShell = ({
   children: React.ReactNode;
 }) => (
   <div className="join-page">
+    <JoinBackground />
     <header className="join-banner">
       <Link className="join-home" to="/">
         <ArrowLeft aria-hidden="true" size={18} />
@@ -176,6 +216,8 @@ const SignUpForm = () => {
     cvc: false,
   });
   const paidIntentId = newPayment ?? (userId ? readPaid(userId) : null);
+  // Execs and past execs on the admin's free list join without paying.
+  const skipPayment = !!user?.freeMembership && !paidIntentId;
 
   useEffect(() => {
     if (!loading && hasAccount && !done) navigate("/");
@@ -288,7 +330,7 @@ const SignUpForm = () => {
     }
 
     const { number, expiry, cvc } = cardComplete;
-    if (!paidIntentId && !(number && expiry && cvc)) {
+    if (!skipPayment && !paidIntentId && !(number && expiry && cvc)) {
       found.card = "Finish entering your card details.";
     }
 
@@ -382,14 +424,19 @@ const SignUpForm = () => {
     try {
       let paymentIntentId = paidIntentId;
 
-      if (!paymentIntentId) {
+      if (skipPayment) {
+        await api.post("/users/signup/check", details());
+      } else if (!paymentIntentId) {
         // Catch anything the server would reject BEFORE taking money.
         await api.post("/users/signup/check", details());
         paymentIntentId = await payForMembership();
         rememberPayment(paymentIntentId);
       }
 
-      await api.post("/users/signup", { ...details(), paymentIntentId });
+      await api.post("/users/signup", {
+        ...details(),
+        ...(paymentIntentId ? { paymentIntentId } : {}),
+      });
 
       rememberPayment(null);
       setDone(true);
@@ -452,10 +499,10 @@ const SignUpForm = () => {
     return (
       <PageShell {...shellProps}>
         <div className="join-success">
-          <p>Sign in with Google first, then fill in your details.</p>
-          <a className="join-submit" href="/api/auth/google">
-            Sign in with Google
-          </a>
+          <p>Log in or create an account first, then fill in your details.</p>
+          <Link className="join-submit" to="/login?next=/signup">
+            Log in or create account
+          </Link>
         </div>
       </PageShell>
     );
@@ -684,7 +731,15 @@ const SignUpForm = () => {
         </section>
 
         <section>
-          <h2 className="join-heading">Payment Details</h2>
+          <h2 className="join-heading">
+            {skipPayment ? "Membership" : "Payment Details"}
+          </h2>
+          {skipPayment ? (
+            <p className="join-paid">
+              Your membership is free, so there is nothing to pay. Fill in your
+              details and press the button.
+            </p>
+          ) : null}
           {paidIntentId ? (
             <p className="join-paid">
               Your payment has gone through. Fix anything below and press the
@@ -694,7 +749,7 @@ const SignUpForm = () => {
           <div
             className={`join-card-box${errors.card ? " has-error" : ""}`}
             data-field="card"
-            hidden={!!paidIntentId}
+            hidden={!!paidIntentId || skipPayment}
           >
             <div className="join-field is-full">
               <span className="join-label">Card Number</span>
@@ -740,11 +795,11 @@ const SignUpForm = () => {
         <button
           className="join-submit"
           type="submit"
-          disabled={submitting || !stripe}
+          disabled={submitting || (!skipPayment && !stripe)}
         >
           {submitting
             ? "Processing…"
-            : paidIntentId || priceCents === null
+            : paidIntentId || skipPayment || priceCents === null
               ? "Complete Registration"
               : `Complete Registration - ${formatMembershipPrice(priceCents)}`}
         </button>

@@ -391,7 +391,7 @@ const EventSignupForm = ({
         </div>
       </div>
 
-      <div className="mobile-shell flex flex-col items-center gap-6 px-7 lg:px-0 max-lg:mt-6 lg:flex-row lg:items-stretch lg:gap-22 lg:justify-center lg:mx-16 lg:-my-24 lg:py-10">
+      <div className="mobile-shell flex flex-col items-center gap-6 px-7 lg:px-0 max-lg:mt-6 lg:flex-row lg:items-stretch lg:gap-22 lg:justify-center lg:mx-16 lg:-mb-24 lg:py-10">
         <div className="w-full lg:hidden">{signUpsOpenBanner}</div>
         {/* Left - Image and Details */}
         <div className="w-[72%] mx-auto lg:w-96 lg:mx-0 lg:pt-10 lg:mt-24">
@@ -905,13 +905,13 @@ const EventSignupForm = ({
                   {/* Not Signed In */}
                   {!hasAccount && event.signUpStatus == "Open" && (
                     <div className="flex justify-center mt-10">
-                      <a
-                        href="/api/auth/google"
+                      <Link
+                        to={`/login?next=${encodeURIComponent(window.location.pathname)}`}
                         className="shadow-reveal-button cursor-pointer w-fit! min-h-10 rounded-3xl text-blue-medium pointer-fine:hover:text-yellow-light active:text-yellow-light bg-yellow-dark! duration-200 shadow-[2px_4px] shadow-yellow-medium pointer-fine:hover:shadow-gray-400 px-6 py-2 font-bold flex flex-row gap-3 items-center justify-center text-center"
                       >
                         <User className="size-6 shrink-0" />
                         Log in to sign up for {event.title}
-                      </a>
+                      </Link>
                     </div>
                   )}
                 </div>

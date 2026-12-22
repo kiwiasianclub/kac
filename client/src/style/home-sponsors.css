@@ -1,0 +1,61 @@
+/* Home page "Our Sponsors": two rows of logos sliding sideways, like the
+   strip on the Sponsors page. They stop while someone points at them, so the
+   hover text can be read. */
+.home-sponsors {
+  --sponsors-gap: 3rem;
+  --sponsors-size: 15vw;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  padding: 1rem 0;
+  /* Reaches the edges of the screen, past the page's side padding. */
+  margin-inline: -2rem;
+}
+
+.home-sponsors--compact {
+  --sponsors-gap: 14px;
+  --sponsors-size: min(27.2vw, 145px);
+  gap: 14px;
+  padding: 22px 0 0;
+}
+
+.home-sponsors__row {
+  overflow: hidden;
+  /* Room for the logo shadows, which would otherwise be cut off. */
+  padding: 0 0 8px;
+}
+
+.home-sponsors__track {
+  display: flex;
+  gap: var(--sponsors-gap);
+  /* One extra gap, so moving by half of the track lines up exactly. */
+  padding-right: var(--sponsors-gap);
+  width: max-content;
+  animation: home-sponsors-slide var(--sponsors-time, 60s) linear infinite;
+  animation-delay: var(--sponsors-delay, 0s);
+}
+
+.home-sponsors:hover .home-sponsors__track {
+  animation-play-state: paused;
+}
+
+.home-sponsors__item {
+  flex: none;
+  width: var(--sponsors-size);
+}
+
+@keyframes home-sponsors-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-sponsors__row {
+    overflow-x: auto;
+  }
+
+  .home-sponsors__track {
+    animation: none;
+  }
+}

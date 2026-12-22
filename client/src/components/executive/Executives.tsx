@@ -8,6 +8,9 @@ import NewExecModal from "./NewExecModal";
 import EditExecModal from "./EditExecModal";
 
 import ExecCard from "./ExecCard";
+import SortableList from "../SortableList";
+import { useAuth } from "../../auth/useAuth";
+import { reorderExecs } from "../../api/execsApi";
 import api from "../../api";
 import { ImageBlock } from "../image_block/ImageBlock";
 import execPlaceholder from "../../images/exec-placeholder.png";
@@ -73,7 +76,14 @@ const normaliseRoleKey = (value?: string) =>
     .toLowerCase()
     .replace(/[\s_-]+/g, " ");
 
+const groupIdOf = (exec: Executive) =>
+  normaliseRoleKey(exec.roleGroup).replaceAll(" ", "-") || "other";
+
 const Executives = () => {
+  const { role } = useAuth();
+  const isAdmin = role === "admin";
+  const [saving, setSaving] = useState(false);
+  const [reorderError, setReorderError] = useState("");
   const [execs, setExecs] = useState<Executive[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedExec, setSelectedExec] = useState<Executive | null>(null);
@@ -102,11 +112,7 @@ const Executives = () => {
     const groupedMap = new Map<string, Executive[]>();
 
     for (const exec of execs) {
-      const normalisedRoleGroup = normaliseRoleKey(exec.roleGroup).replaceAll(
-        " ",
-        "-"
-      );
-      const groupId = normalisedRoleGroup || "other";
+      const groupId = groupIdOf(exec);
 
       if (!groupedMap.has(groupId)) groupedMap.set(groupId, []);
       groupedMap.get(groupId)!.push(exec);
@@ -127,13 +133,51 @@ const Executives = () => {
       .map(([groupId, roleExecs]): [RoleGroup, Executive[]] => [
         {
           id: groupId,
-          label: groupId.replace(/[-_]/g, " ").toUpperCase(),
+          label: `${groupId.replace(/[-_]/g, " ").toUpperCase()}:`,
         },
         [...roleExecs],
       ]);
 
     return [...predefined, ...customGroups];
   }, [execs]);
+
+  // Groups beyond the standard ones, so the form can offer them again.
+  const customGroupIds = useMemo(
+    () =>
+      groupedExecs
+        .map(([group]) => group.id)
+        .filter((id) => !ROLE_GROUPS.some((group) => group.id === id)),
+    [groupedExecs]
+  );
+
+  // Executives are ordered within their group. The saved order covers everyone,
+  // so the group's new order goes into the slots its members already held.
+  const reorderGroup = async (groupId: string, next: Executive[]) => {
+    if (!execs || saving) return;
+
+    const merged = [...execs];
+    let k = 0;
+    execs.forEach((exec, index) => {
+      if (groupIdOf(exec) === groupId) merged[index] = next[k++];
+    });
+
+    setExecs(merged);
+    setSaving(true);
+    setReorderError("");
+    try {
+      await reorderExecs(merged.map((exec) => exec.id));
+    } catch (error) {
+      console.error("Error saving executive order:", error);
+      setReorderError(
+        typeof error === "string"
+          ? error
+          : "Could not save the new order. It has been put back."
+      );
+      await loadExecs();
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -156,25 +200,37 @@ const Executives = () => {
 
   return (
     <div className="executives-container">
+      {isAdmin && reorderError && (
+        <p className="exec-reorder-error" role="alert">
+          {reorderError}
+        </p>
+      )}
       {groupedExecs.map(([group, roleExecs]) => (
         <section key={group.id} className="exec-role-section">
           <h2 className="exec-role-title font-monospace">{group.label}</h2>
           <div className="exec-role-grid">
-            {roleExecs.map((exec) => (
-              <ExecCard
-                key={`${exec.id}-${imageVersion}`}
-                id={exec.id}
-                imageURL={exec.imageURL}
-                displayName={exec.displayName}
-                execRole={exec.execRole}
-                imageX={exec.imageX}
-                imageY={exec.imageY}
-                imageZoom={exec.imageZoom}
-                onDelete={loadExecs}
-                onOpen={() => setSelectedExec(exec)}
-                onEdit={() => setEditingExec(exec)}
-              />
-            ))}
+            <SortableList
+              items={roleExecs}
+              getKey={(exec) => `${exec.id}-${imageVersion}`}
+              onReorder={(next) => void reorderGroup(group.id, next)}
+              disabled={!isAdmin || saving}
+              renderItem={(exec, _index, { rowProps, controls }) => (
+                <ExecCard
+                  id={exec.id}
+                  imageURL={exec.imageURL}
+                  displayName={exec.displayName}
+                  execRole={exec.execRole}
+                  imageX={exec.imageX}
+                  imageY={exec.imageY}
+                  imageZoom={exec.imageZoom}
+                  rowProps={isAdmin ? rowProps : undefined}
+                  controls={isAdmin ? controls : undefined}
+                  onDelete={loadExecs}
+                  onOpen={() => setSelectedExec(exec)}
+                  onEdit={() => setEditingExec(exec)}
+                />
+              )}
+            />
           </div>
         </section>
       ))}
@@ -257,6 +313,7 @@ const Executives = () => {
       {editingExec && (
         <EditExecModal
           exec={editingExec}
+          customGroups={customGroupIds}
           onClose={() => setEditingExec(null)}
           onEdited={() => {
             void loadExecs();
@@ -265,7 +322,7 @@ const Executives = () => {
         />
       )}
 
-      <NewExecModal onCreated={loadExecs} />
+      <NewExecModal onCreated={loadExecs} customGroups={customGroupIds} />
     </div>
   );
 };

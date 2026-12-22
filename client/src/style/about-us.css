@@ -1,0 +1,87 @@
+/* The "About us" block at the top of the About page. It lines up with the
+   executive sections below it. */
+.about-us {
+  width: 100%;
+  max-width: 1048px;
+  margin: 0 auto;
+  padding: 0 0 1rem;
+  color: var(--color-blue-medium);
+}
+
+.about-us__row {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+}
+
+.about-us__photo {
+  flex: 0 0 46%;
+  min-width: 0;
+}
+
+/* A landscape 4:3 frame. The photo fills it, cropped from the middle unless
+   a position was set for it. */
+.about-us__photo .image-block {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  border-radius: 1.6rem;
+  background: var(--color-yellow-dark);
+  box-shadow: 12px 12px 0 var(--color-yellow-medium);
+  overflow: hidden;
+}
+
+.about-us__photo .image-block img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--photo-x, 50%) var(--photo-y, 50%);
+  transform: scale(var(--photo-zoom, 1));
+  transform-origin: var(--photo-x, 50%) var(--photo-y, 50%);
+}
+
+.about-us__text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 1.3rem;
+  line-height: 1.6;
+}
+
+.about-us__text p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+@media (max-width: 1100px) {
+  .about-us {
+    padding-left: 32px;
+    padding-right: 32px;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 800px) {
+  .about-us {
+    padding-bottom: 1.5rem;
+  }
+
+  .about-us__row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 32px;
+  }
+
+  .about-us__photo {
+    flex: none;
+    width: calc(100% - 12px);
+  }
+
+  .about-us__text {
+    font-size: 1.1rem;
+  }
+}

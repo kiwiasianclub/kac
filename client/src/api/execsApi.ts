@@ -114,3 +114,9 @@ export async function deleteExec(id: string) {
   const res = api.delete(`/executives/${id}`);
   return res.then((response) => response.data);
 }
+
+// Every executive's id, in the order they should appear on the About page.
+export async function reorderExecs(ids: string[]) {
+  const res = api.put("/executives/order", { ids });
+  return res.then((response) => response.data);
+}

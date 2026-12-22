@@ -22,8 +22,10 @@ import Events from "../pages/Events.tsx";
 import EventPageWrapper from "../pages/EventPageWrapper.tsx";
 import About from "../pages/About.tsx";
 import SignUp from "../pages/Signup.tsx";
+import Login from "../pages/Login.tsx";
 import Admin from "../pages/Admin.tsx";
 import Toast from "../components/Toast.tsx";
+import UploadTray from "../components/UploadTray.tsx";
 import Profile from "../pages/Profile.tsx";
 import RenewMembership from "../pages/RenewMembership.tsx";
 
@@ -31,10 +33,12 @@ const App = () => {
   return (
     <AuthProvider>
       <Toast />
+      <UploadTray />
       <BrowserRouter>
         <Routes>
           {/* Sign-up sits outside the main layout — no header/footer chrome */}
           <Route path="/signup" element={<SignUp />} />
+          <Route path="/login" element={<Login />} />
 
           <Route path="/" element={<Layout />}>
             <Route path="" element={<Home />} />

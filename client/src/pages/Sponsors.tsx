@@ -144,6 +144,7 @@ const Sponsors = () => {
         <ImageBlock
           pageKey="membership-card"
           alt="Membership Card"
+          className="membership-card-frame"
           style={{
             position: "absolute",
             top: "50%",
@@ -151,7 +152,7 @@ const Sponsors = () => {
             transform: "translate(-50%, -50%)",
             maxWidth: "130px",
             zIndex: "2",
-            border: "3px solid var(--color-blue-medium)",
+            border: "3px solid #ffffff",
             borderRadius: "12px",
           }}
           editable={true}

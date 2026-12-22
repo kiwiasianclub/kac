@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Download, Trash2 } from "lucide-react";
+import { Check, Download, Pin, PinOff, Trash2 } from "lucide-react";
 import { downloadUrl, type GalleryImage } from "../util/gallery";
 
 const GAP = 4;
+
+// Fades a photo in once it has loaded (or failed), so the page fills in
+// photo by photo instead of waiting for all of them.
+const markLoaded = (img: HTMLImageElement) => img.classList.add("is-loaded");
 
 const shapeOf = (photo: GalleryImage) => {
   const ratio =
@@ -39,6 +43,7 @@ interface PastEventGalleryProps {
   photos: GalleryImage[];
   onOpen: (index: number) => void;
   onDelete?: (id: string) => void;
+  onPin?: (id: string, pinned: boolean) => void;
   selecting?: boolean;
   selected?: Set<string>;
   onToggle?: (id: string) => void;
@@ -49,6 +54,7 @@ export default function PastEventGallery({
   photos,
   onOpen,
   onDelete,
+  onPin,
   selecting = false,
   selected,
   onToggle,
@@ -100,6 +106,11 @@ export default function PastEventGallery({
                     aria-pressed={selecting ? isSelected : undefined}
                   >
                     <img
+                      ref={(img) => {
+                        if (img?.complete) markLoaded(img);
+                      }}
+                      onLoad={(e) => markLoaded(e.currentTarget)}
+                      onError={(e) => markLoaded(e.currentTarget)}
                       src={photo.smallUrl ?? photo.signedUrl}
                       alt={`${title} photo ${index + 1}`}
                       loading={index < 12 ? "eager" : "lazy"}
@@ -121,6 +132,20 @@ export default function PastEventGallery({
                     >
                       <Download size={16} />
                     </a>
+                  )}
+                  {!selecting && onPin && (
+                    <button
+                      type="button"
+                      className={`past-gallery__action past-gallery__pin${photo.pinned ? " is-pinned" : ""}`}
+                      onClick={() => onPin(photo.id, !photo.pinned)}
+                      title={
+                        photo.pinned ? "Unpin photo" : "Pin photo to the top"
+                      }
+                      aria-label={`${photo.pinned ? "Unpin" : "Pin"} photo ${index + 1}`}
+                      aria-pressed={photo.pinned === true}
+                    >
+                      {photo.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                    </button>
                   )}
                   {!selecting && onDelete && (
                     <button

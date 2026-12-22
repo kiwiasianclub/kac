@@ -116,8 +116,7 @@ export function WhatWeDoText() {
                 Edit "What we do"
               </h2>
               <p className="mb-3 text-sm text-blue-medium">
-                Leave a blank line between paragraphs. Only the first two show
-                on phones and most laptops.
+                Only the first two paragraphs show on phones and most laptops.
               </p>
               <textarea
                 aria-label="What We Do text"

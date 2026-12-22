@@ -265,9 +265,6 @@ export default function MemberDetailsModal({
                 <h3 className="text-base font-bold text-slate-950">
                   Academic details
                 </h3>
-                <p className="!m-0 mt-1 !text-sm text-slate-500">
-                  Student identifiers, study year, and faculties.
-                </p>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">

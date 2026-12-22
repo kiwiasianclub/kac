@@ -97,7 +97,19 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 50px;
+  flex-wrap: wrap;
+  gap: 4px 50px;
+}
+
+/* Sits above the logo and copyright row, centred on its own line. */
+.footer-tagline {
+  flex: 0 0 100%;
+  margin-top: 22px;
+  text-align: center;
+}
+
+.footer-tagline p {
+  line-height: 1.6;
 }
 
 .footer-bottom p {
@@ -149,6 +161,7 @@ body {
 
   .footer-bottom {
     flex-direction: column;
+    flex-wrap: nowrap;
     gap: 12px;
     text-align: center;
   }
@@ -164,5 +177,11 @@ body {
 
   .footer-social-row {
     gap: 18px;
+  }
+}
+
+@media (max-width: 63.999rem) {
+  .footer-tagline {
+    flex-basis: auto;
   }
 }

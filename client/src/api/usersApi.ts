@@ -10,7 +10,8 @@ export async function updateCurrentMember(member: object) {
   return response.data;
 }
 
-export async function renewCurrentMembership(paymentIntentId: string) {
+// Leave the payment out for a member on the free list.
+export async function renewCurrentMembership(paymentIntentId?: string) {
   const response = await api.post("/users/me/renew", { paymentIntentId });
   return response.data;
 }

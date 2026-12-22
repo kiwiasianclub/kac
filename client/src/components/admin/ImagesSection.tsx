@@ -18,8 +18,8 @@ const SITE_SLOTS: Slot[] = [
   },
   {
     tag: "title",
-    name: "Mascot next to page titles",
-    where: "Contact page and other page headings",
+    name: "Default mascot next to page titles",
+    where: "Page headings without their own picture",
   },
   {
     tag: "home-mascot",
@@ -32,9 +32,19 @@ const SITE_SLOTS: Slot[] = [
     where: "Home page, What We Do",
   },
   {
+    tag: "about-us",
+    name: "About us picture",
+    where: "About page, next to the About us text",
+  },
+  {
     tag: "mascot-bg",
     name: "Mascot background",
     where: "Home page and profile page",
+  },
+  {
+    tag: "join-bg",
+    name: "Join page background",
+    where: "Join Us page. Uses the mascot background until you add one",
   },
   {
     tag: "membership-card",

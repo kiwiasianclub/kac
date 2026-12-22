@@ -39,7 +39,9 @@ const RenewForm = () => {
   const stripe = useStripe();
   const elements = useElements();
   const navigate = useNavigate();
-  const { role, loading, refresh } = useAuth();
+  const { user, role, loading, refresh } = useAuth();
+  // Execs and past execs on the admin's free list renew without paying.
+  const free = !!user?.freeMembership;
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +67,25 @@ const RenewForm = () => {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+
+    if (free) {
+      setSubmitting(true);
+      setError(null);
+      try {
+        await renewCurrentMembership();
+        await refresh();
+        navigate("/profile");
+      } catch (err) {
+        setError(
+          typeof err === "string"
+            ? err
+            : "Could not renew your membership. Please contact us."
+        );
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     if (!stripe || !elements) return;
 
@@ -141,9 +162,9 @@ const RenewForm = () => {
           up for a {membershipYear} membership.
         </p>
         <div className="mt-8 text-right">
-          <a className="button" href="/api/auth/google">
+          <Link className="button" to="/login?next=/renew">
             Sign in
-          </a>
+          </Link>
         </div>
       </div>
     );
@@ -158,38 +179,49 @@ const RenewForm = () => {
       </p>
 
       <form onSubmit={handleSubmit}>
-        <h2 className="renew-section-title">Payment</h2>
+        <h2 className="renew-section-title">
+          {free ? "Membership" : "Payment"}
+        </h2>
         <p className="renew-section-hint font-alan-sans">
           Need to change your details? Update them on your{" "}
           <Link to="/profile">profile</Link>.
         </p>
 
-        <div className="signup-field-group">
-          <span className="signup-field-label">Card Number</span>
-          <div className="signup-stripe-element-wrapper">
-            <CardNumberElement options={stripeElementOptions} />
-          </div>
-        </div>
-
-        <div className="signup-form-grid">
-          <div className="signup-field-group">
-            <span className="signup-field-label">Expiry Date</span>
-            <div className="signup-stripe-element-wrapper">
-              <CardExpiryElement options={stripeElementOptions} />
+        {free ? (
+          <p className="renew-intro font-alan-sans">
+            Your renewal is free, so there is nothing to pay. Press the button
+            to renew.
+          </p>
+        ) : (
+          <>
+            <div className="signup-field-group">
+              <span className="signup-field-label">Card Number</span>
+              <div className="signup-stripe-element-wrapper">
+                <CardNumberElement options={stripeElementOptions} />
+              </div>
             </div>
-          </div>
 
-          <div className="signup-field-group">
-            <span className="signup-field-label">CVC / CVV</span>
-            <div className="signup-stripe-element-wrapper">
-              <CardCvcElement options={stripeElementOptions} />
+            <div className="signup-form-grid">
+              <div className="signup-field-group">
+                <span className="signup-field-label">Expiry Date</span>
+                <div className="signup-stripe-element-wrapper">
+                  <CardExpiryElement options={stripeElementOptions} />
+                </div>
+              </div>
+
+              <div className="signup-field-group">
+                <span className="signup-field-label">CVC / CVV</span>
+                <div className="signup-stripe-element-wrapper">
+                  <CardCvcElement options={stripeElementOptions} />
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div className="renew-total">
-          Total: {formatMembershipPrice(membershipAmountCents)}
-        </div>
+            <div className="renew-total">
+              Total: {formatMembershipPrice(membershipAmountCents)}
+            </div>
+          </>
+        )}
 
         {error && (
           <p className="renew-error" role="alert">
@@ -200,7 +232,7 @@ const RenewForm = () => {
         <div className="signup-actions">
           <button
             className="signup-continue-btn"
-            disabled={!stripe || submitting}
+            disabled={(!free && !stripe) || submitting}
             // about.css sets an unlayered `button { width: 100% }` that beats
             // .signup-continue-btn, which declares no width - without this the
             // pill stretches the full container.

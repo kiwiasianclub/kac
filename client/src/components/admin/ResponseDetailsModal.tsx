@@ -114,9 +114,6 @@ export default function ResponseDetailsModal({
                   <h3 className="text-base font-bold text-slate-950">
                     Sender details
                   </h3>
-                  <p className="!m-0 mt-1 !text-sm text-slate-500">
-                    Contact information attached to this response.
-                  </p>
                 </div>
                 <div>
                   <span

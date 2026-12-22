@@ -7,7 +7,7 @@ import "../style/contact.css";
 
 import { sendContact } from "../api/contactApi";
 import { useAuth } from "../auth/useAuth";
-import { ImageBlock } from "../components/image_block/ImageBlock.tsx";
+import { TitleMascot } from "../components/TitleMascot.tsx";
 
 /**
   Contact Page
@@ -84,16 +84,17 @@ const Contact = () => {
 
         <div className="flex flex-col items-center gap-6 lg:gap-10 pb-12 lg:flex-row lg:pl-[clamp(1rem,4vw,6rem)] lg:pr-[clamp(1rem,6vw,9rem)] lg:pb-24">
           <div className="w-full max-w-[18rem] sm:max-w-[22rem] lg:w-1/3 lg:max-w-[28rem] shrink-0 flex justify-center items-center">
-            <ImageBlock
-              pageKey="title"
-              alt="Club Mascot"
-              editable={true}
+            <TitleMascot
+              name="contact"
               className="w-full"
               style={{ width: "100%", height: "auto" }}
             />
           </div>
 
-          <div data-c="contact-card" className="relative z-10 bg-white rounded-2xl px-10 py-8 shadow-[8px_8px] shadow-yellow-medium lg:px-[clamp(1.5rem,3.5vw,4rem)] lg:py-12 flex-1 w-full grid lg:rounded-4xl lg:z-0">
+          <div
+            data-c="contact-card"
+            className="relative z-10 bg-white rounded-2xl px-10 py-8 shadow-[8px_8px] shadow-yellow-medium lg:px-[clamp(1.5rem,3.5vw,4rem)] lg:py-12 flex-1 w-full grid lg:rounded-4xl lg:z-0"
+          >
             <div
               className={`col-start-1 row-start-1 font-alan-sans flex flex-col items-center justify-center gap-8 lg:gap-16 ${
                 status === "sent" ? "" : "invisible pointer-events-none"

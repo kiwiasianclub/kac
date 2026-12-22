@@ -594,3 +594,33 @@ button.past-execs-edit-button {
 .exec-preview-dialog .exec-preview-dialog__image.exec-photo {
   display: block;
 }
+
+/* Admin: drag executives to reorder them. */
+.executive-card__top {
+  position: relative;
+}
+
+.executive-card__reorder {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+}
+
+.executive-card.sortable-row.drop-before {
+  box-shadow: -14px 0 0 0 var(--color-yellow-medium);
+}
+
+.executive-card.sortable-row.drop-after {
+  box-shadow: 14px 0 0 0 var(--color-yellow-medium);
+}
+
+.exec-reorder-error {
+  padding: 12px 16px;
+  color: #8a1c1c;
+  background: #fdecec;
+  border-radius: 12px;
+}
