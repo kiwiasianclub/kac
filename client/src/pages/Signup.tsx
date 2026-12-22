@@ -920,14 +920,16 @@ const SignUpForm = () => {
           {!skipPayment && !paidIntentId && (
             <p className="join-cash-line">
               Paying via Cash?{" "}
-              <button
-                type="button"
+              <a
+                href="#cash"
                 className="join-cash-link"
-                onClick={startCash}
-                disabled={submitting}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void startCash();
+                }}
               >
                 Click here
-              </button>
+              </a>
             </p>
           )}
         </section>

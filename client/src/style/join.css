@@ -445,11 +445,14 @@
 /* "Paying via Cash? Click here" and the QR code page. */
 .join-cash-line {
   margin: 12px 0 0;
+  white-space: nowrap;
   font-size: 0.9rem;
   color: var(--color-blue-medium);
 }
 
 .join-cash-link {
+  display: inline !important;
+  width: auto !important;
   padding: 0;
   border: 0;
   background: none;
@@ -459,11 +462,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
-}
-
-.join-cash-link:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .join-cash {
