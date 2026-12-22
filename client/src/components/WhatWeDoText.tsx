@@ -21,15 +21,17 @@ const toParagraphs = (text: string) =>
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
 
-const renderParagraph = (paragraph: string, index: number) => (
-  <p key={index} className="py-1 font-alan-sans whitespace-pre-line">
-    {paragraph}
-  </p>
-);
+const paragraphClass = (ready: boolean) =>
+  `py-1 font-alan-sans whitespace-pre-line transition-opacity duration-300 ${
+    ready ? "opacity-100" : "opacity-0"
+  }`;
 
 export function WhatWeDoText() {
   const { role } = useAuth();
-  const [text, setText] = useState(DEFAULT_TEXT);
+  // null until the saved wording has arrived, so the default never flashes.
+  const [saved, setSaved] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const text = saved ?? DEFAULT_TEXT;
   const [draft, setDraft] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -41,11 +43,14 @@ export function WhatWeDoText() {
     getContent(CONTENT_ID)
       .then((data) => {
         if (active && typeof data?.content === "string") {
-          setText(data.content);
+          setSaved(data.content);
         }
       })
       .catch(() => {
         // Nothing saved yet, so keep the default wording.
+      })
+      .finally(() => {
+        if (active) setReady(true);
       });
 
     return () => {
@@ -72,7 +77,7 @@ export function WhatWeDoText() {
     setError(null);
     try {
       await updateContent(CONTENT_ID, nextText);
-      setText(nextText);
+      setSaved(nextText);
       setIsOpen(false);
     } catch (err) {
       setError(
@@ -87,10 +92,18 @@ export function WhatWeDoText() {
 
   return (
     <>
-      {paragraphs.slice(0, 2).map(renderParagraph)}
+      {paragraphs.slice(0, 2).map((paragraph, index) => (
+        <p key={index} className={paragraphClass(ready)}>
+          {paragraph}
+        </p>
+      ))}
       {/* Later paragraphs only fit beside the picture on very wide screens. */}
       <div className="hidden 2xl:block">
-        {paragraphs.slice(2).map(renderParagraph)}
+        {paragraphs.slice(2).map((paragraph, index) => (
+          <p key={index} className={paragraphClass(ready)}>
+            {paragraph}
+          </p>
+        ))}
       </div>
 
       {role === "admin" && (

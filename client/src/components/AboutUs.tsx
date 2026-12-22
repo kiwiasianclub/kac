@@ -24,7 +24,10 @@ const toParagraphs = (text: string) =>
 
 const AboutUs = () => {
   const { role } = useAuth();
-  const [text, setText] = useState(DEFAULT_TEXT);
+  // null until the saved wording has arrived, so the default never flashes.
+  const [saved, setSaved] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const text = saved ?? DEFAULT_TEXT;
   const [draft, setDraft] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -36,11 +39,14 @@ const AboutUs = () => {
     getContent(CONTENT_ID)
       .then((data) => {
         if (active && typeof data?.content === "string") {
-          setText(data.content);
+          setSaved(data.content);
         }
       })
       .catch(() => {
         // Nothing saved yet, so keep the default wording.
+      })
+      .finally(() => {
+        if (active) setReady(true);
       });
 
     return () => {
@@ -67,7 +73,7 @@ const AboutUs = () => {
     setError(null);
     try {
       await updateContent(CONTENT_ID, nextText);
-      setText(nextText);
+      setSaved(nextText);
       setIsOpen(false);
     } catch (err) {
       setError(
@@ -90,7 +96,9 @@ const AboutUs = () => {
           />
         </div>
 
-        <div className="about-us__text font-alan-sans">
+        <div
+          className={`about-us__text font-alan-sans${ready ? " about-us__text--ready" : ""}`}
+        >
           {toParagraphs(text).map((paragraph, index) => (
             <p key={index}>{paragraph}</p>
           ))}
