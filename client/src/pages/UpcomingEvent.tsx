@@ -1,3 +1,4 @@
+import FitText from "../components/FitText";
 import { useEffect, useState, useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { loadStripe } from "@stripe/stripe-js";
@@ -381,12 +382,16 @@ const EventSignupForm = ({
         </a>
 
         <div className="mx-10 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <h2
+          <FitText
+            as="h2"
             data-c="heading"
-            className="text-[2.8rem] lg:text-[4.2rem] font-sans font-bold uppercase break-words"
+            className="min-w-0 flex-1 text-[2.8rem] lg:text-[4.2rem] font-sans font-bold uppercase"
+            fitKey={event.title}
+            oneLine
+            minScale={0.4}
           >
             {event.title}
-          </h2>
+          </FitText>
           {adminActions && <div className="shrink-0">{adminActions}</div>}
         </div>
       </div>

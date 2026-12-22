@@ -1,3 +1,4 @@
+import FitText from "../components/FitText";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -223,7 +224,15 @@ const PastEventDetail = ({
           {adminActions}
         </div>
         <p className="past-event-subtitle">{formattedDate}</p>
-        <h1 className="past-event-title">{event.title}</h1>
+        <FitText
+          as="h1"
+          className="past-event-title"
+          fitKey={event.title}
+          oneLine
+          minScale={0.4}
+        >
+          {event.title}
+        </FitText>
         {gallery.length > 0 && !galleryLoading && (
           <p className="past-event-count">
             {gallery.length} {gallery.length === 1 ? "photo" : "photos"}

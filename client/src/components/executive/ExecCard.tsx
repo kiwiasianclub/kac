@@ -1,3 +1,4 @@
+import FitText from "../FitText";
 import "../../style/common.css";
 import "../../style/image_block/ImageBlock.css";
 
@@ -101,9 +102,14 @@ const ExecCard: React.FC<ExecProps & ExecCardProps & PhotoPosition> = ({
 
         <div className="executive-card__identity" onClick={onOpen}>
           <p className="executive-card__role">{execRole}</p>
-          <h2 className="executive-card__name leading-[1.1]! max-w-[80%]">
+          <FitText
+            as="h2"
+            className="executive-card__name leading-[1.1]! max-w-[80%]"
+            fitKey={displayName}
+            minScale={0.5}
+          >
             {displayName}
-          </h2>
+          </FitText>
         </div>
 
         {controls && <div className="executive-card__reorder">{controls}</div>}

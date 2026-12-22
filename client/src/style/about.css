@@ -452,7 +452,6 @@ button {
 
   .executive-card__name {
     font-size: clamp(1.35rem, 6vw, 2rem);
-    overflow-wrap: anywhere;
   }
 
   .exec-preview-overlay {

@@ -1,3 +1,4 @@
+import FitText from "../components/FitText";
 import { useEffect, useMemo, useState } from "react";
 
 import { formatEventDateTime } from "../util/formatDate";
@@ -166,14 +167,20 @@ const Events = () => {
                       <p className="events-card-eyebrow">
                         {formatEventDateTime(event.datetime)}
                       </p>
-                      <h3 className="events-feature-title">
+                      <FitText
+                        as="h3"
+                        className="events-feature-title"
+                        fitKey={event.title}
+                        oneLine
+                        minScale={0.6}
+                      >
                         <Link
                           className="events-feature-title-link"
                           to={`/events/${event._id}`}
                         >
                           {event.title}
                         </Link>
-                      </h3>
+                      </FitText>
                     </div>
                     <Link
                       className="events-pill-button"
@@ -229,7 +236,15 @@ const Events = () => {
                     <p className="events-card-eyebrow">
                       {formatEventDateTime(event.datetime)}
                     </p>
-                    <h3 className="events-past-title">{event.title}</h3>
+                    <FitText
+                      as="h3"
+                      className="events-past-title"
+                      fitKey={event.title}
+                      oneLine
+                      minScale={0.6}
+                    >
+                      {event.title}
+                    </FitText>
                   </div>
                 </Link>
               ))}
