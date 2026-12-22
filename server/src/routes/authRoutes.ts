@@ -15,6 +15,7 @@ import {
   passwordProfile,
 } from "../util/passwordAccount";
 import { RateLimiter } from "../util/rateLimit";
+import { requestPasswordReset, resetPassword } from "../util/passwordReset";
 import { isFreeMembershipEligible } from "../util/freeMembership";
 import {
   PENDING_SIGNUP_MS,
@@ -45,6 +46,11 @@ const WAIT_MESSAGE = (seconds: number) =>
 const registerByIp = new RateLimiter(60 * 60 * 1000, 10);
 const loginByIp = new RateLimiter(15 * 60 * 1000, 40);
 const loginFailuresByEmail = new RateLimiter(15 * 60 * 1000, 8);
+// Reset emails: a few per address, so nobody can fill someone's inbox, and
+// reset attempts per address in case someone guesses at links.
+const forgotByIp = new RateLimiter(60 * 60 * 1000, 10);
+const forgotByEmail = new RateLimiter(60 * 60 * 1000, 3);
+const resetByIp = new RateLimiter(15 * 60 * 1000, 20);
 
 const GOOGLE_ONLY =
   "This email already has a KAC account that signs in with Google. Use Sign in with Google instead.";
@@ -212,6 +218,63 @@ router.post("/login", async (req, res) => {
   } catch (error) {
     console.error("Error logging in with a password:", error);
     res.status(500).json({ message: "Could not log you in. Try again." });
+  }
+});
+
+// Emails a link to choose a new password. The answer is the same whether or not
+// the address has an account, so this cannot be used to find who has one.
+router.post("/forgot", async (req, res) => {
+  const email = cleanEmail(req.body?.email);
+  const ip = req.ip ?? "unknown";
+
+  const wait = forgotByIp.waitSeconds(ip);
+  if (wait > 0) {
+    res.status(429).json({ message: WAIT_MESSAGE(wait) });
+    return;
+  }
+  forgotByIp.record(ip);
+
+  if (!email) {
+    res.status(400).json({ message: "Enter a valid email address." });
+    return;
+  }
+
+  try {
+    // Over the limit for this address: say nothing, send nothing.
+    if (forgotByEmail.waitSeconds(email) === 0) {
+      forgotByEmail.record(email);
+      await requestPasswordReset(email);
+    }
+  } catch (error) {
+    console.error("Could not send a password reset email:", error);
+  }
+
+  res.status(200).json({ ok: true });
+});
+
+// Sets a new password using the link from the email.
+router.post("/reset", async (req, res) => {
+  const ip = req.ip ?? "unknown";
+  const wait = resetByIp.waitSeconds(ip);
+  if (wait > 0) {
+    res.status(429).json({ message: WAIT_MESSAGE(wait) });
+    return;
+  }
+  resetByIp.record(ip);
+
+  try {
+    const result = await resetPassword(req.body?.token, req.body?.password);
+    if (!result.ok) {
+      res.status(result.status).json({ message: result.message });
+      return;
+    }
+    loginFailuresByEmail.reset(result.email);
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error("Error resetting a password:", error);
+    res
+      .status(500)
+      .json({ message: "Could not reset your password. Try again." });
   }
 });
 

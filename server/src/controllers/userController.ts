@@ -8,6 +8,11 @@ import { validateUserInput } from "../util/userValidation";
 import { getDigitalCardLink } from "../util/digitalCard";
 import { confirmPasswordAccount } from "../util/pendingCredential";
 import { isFreeMembershipEligible } from "../util/freeMembership";
+import { Credential } from "../model/credential";
+import {
+  PASSWORD_ID_PREFIX,
+  isPasswordAccountId,
+} from "../util/passwordAccount";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -495,8 +500,39 @@ export const addMissingIds = async (req: Request, res: Response) => {
   }
 };
 
+// Details an admin can blank out. Everything else is needed on every member.
+const CLEARABLE_FIELDS = [
+  "cardNumber",
+  "gender",
+  "studentId",
+  "upi",
+  "yearOfStudy",
+] as const;
+
 export const updateUser = async (req: Request, res: Response) => {
-  const validation = validateUserInput(req.body, {
+  const body: Record<string, unknown> = { ...req.body };
+  const unset: Record<string, 1> = {};
+
+  // How and by whom someone signed up is a record: it cannot be edited.
+  delete body.signedUpBy;
+  delete body.signUpMethod;
+
+  for (const field of CLEARABLE_FIELDS) {
+    if (
+      Object.prototype.hasOwnProperty.call(body, field) &&
+      (body[field] === "" || body[field] === null)
+    ) {
+      unset[field] = 1;
+      delete body[field];
+    }
+  }
+
+  // An admin can leave a member with no faculty (for example a non-student).
+  const clearFaculties =
+    Array.isArray(body.faculties) && body.faculties.length === 0;
+  if (clearFaculties) delete body.faculties;
+
+  const validation = validateUserInput(body, {
     allowEmail: true,
     allowLatestMembershipYear: true,
     allowYearOfStudy: true,
@@ -505,6 +541,7 @@ export const updateUser = async (req: Request, res: Response) => {
     optionalIds: true,
   });
   const updates: Record<string, unknown> = { ...validation.values };
+  if (clearFaculties) updates.faculties = [];
 
   if (validation.errors.length > 0) {
     res.status(400).json({ message: validation.errors.join(" ") });
@@ -548,23 +585,50 @@ export const updateUser = async (req: Request, res: Response) => {
       }
     }
 
-    const user = await User.findByIdAndUpdate(targetUser._id, updates, {
-      new: true,
-      runValidators: true,
-    });
+    // Someone who signed up with an email and password logs in with the email
+    // on their sign-in record, so it has to change with the member's.
+    const newEmail =
+      typeof updates.email === "string" && updates.email !== targetUser.email
+        ? updates.email
+        : null;
+    let credentialId: string | null = null;
+
+    if (newEmail && isPasswordAccountId(targetUser.googleUid)) {
+      credentialId = targetUser.googleUid.slice(PASSWORD_ID_PREFIX.length);
+      const taken = await Credential.exists({
+        email: newEmail,
+        _id: { $ne: credentialId },
+      });
+
+      if (taken) {
+        res.status(409).json({ message: duplicateMessage("email") });
+        return;
+      }
+    }
+
+    const user = await User.findByIdAndUpdate(
+      targetUser._id,
+      {
+        $set: updates,
+        ...(Object.keys(unset).length ? { $unset: unset } : {}),
+      },
+      { new: true, runValidators: true }
+    );
 
     if (!user) {
       res.status(404).json({ message: "User not found" });
       return;
     }
 
+    if (newEmail && credentialId) {
+      await Credential.findByIdAndUpdate(credentialId, { email: newEmail });
+    }
+
     res.status(200).json(user);
   } catch (err: any) {
     if (err.code === 11000) {
       const duplicateField = Object.keys(err.keyPattern || {})[0];
-      res.status(409).json({
-        message: `An account with this ${duplicateField} already exists`,
-      });
+      res.status(409).json({ message: duplicateMessage(duplicateField) });
       return;
     }
 

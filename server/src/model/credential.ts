@@ -16,6 +16,10 @@ const credentialSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true },
     passwordHash: { type: String, required: true },
     pendingUntil: { type: Date, index: { expireAfterSeconds: 0 } },
+    // A password reset link: only a hash of the token is kept, so a copy of
+    // the database cannot be used to take over an account.
+    resetTokenHash: { type: String, index: true, sparse: true },
+    resetExpires: { type: Date },
   },
   {
     timestamps: true,

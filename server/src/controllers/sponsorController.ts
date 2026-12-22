@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import { RequestHandler } from "express";
 import { Sponsor } from "../model/sponsors";
 import { deleteImagesByTag, renameImagesByTag } from "../util/imageCleanup";
-import { importSponsorBatch } from "../util/oldSiteSponsors";
 
 const categories = ["cbd", "wider", "other", "newmarket"] as const;
 const kinds = ["food", "entertainment", "clothing", "beauty", "misc"] as const;
@@ -112,21 +111,6 @@ export const createSponsor: RequestHandler = async (req, res) => {
     res.status(201).json(sponsor);
   } catch (error) {
     sendSponsorError(res, "creating", error);
-  }
-};
-
-export const importSponsors: RequestHandler = async (req, res) => {
-  const skip = Array.isArray(req.body?.skip) ? req.body.skip.map(String) : [];
-
-  try {
-    const result = await importSponsorBatch(skip);
-    if (!result) {
-      res.status(502).json({ message: "No sponsors found on the old page." });
-      return;
-    }
-    res.status(200).json(result);
-  } catch (error) {
-    sendSponsorError(res, "importing", error);
   }
 };
 
