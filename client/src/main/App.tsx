@@ -29,6 +29,7 @@ import Toast from "../components/Toast.tsx";
 import UploadTray from "../components/UploadTray.tsx";
 import Profile from "../pages/Profile.tsx";
 import RenewMembership from "../pages/RenewMembership.tsx";
+import CashConfirm from "../pages/CashConfirm.tsx";
 
 const App = () => {
   return (
@@ -52,6 +53,7 @@ const App = () => {
             <Route path="privacy" element={<Privacy />} />
             <Route path="admin" element={<Admin />} />
             <Route path="renew" element={<RenewMembership />} />
+            <Route path="cash/:token" element={<CashConfirm />} />
 
             <Route
               path="profile"

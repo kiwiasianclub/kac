@@ -1,0 +1,44 @@
+import api from "./index";
+
+// A member who will pay in cash: their details wait for an admin to confirm.
+export async function createCashSignup(details: object) {
+  const response = await api.post<{ token: string; amountCents: number }>(
+    "/users/signup/cash",
+    details
+  );
+  return response.data;
+}
+
+export async function getCashSignupStatus() {
+  const response = await api.get<{ status: "pending" | "confirmed" | "none" }>(
+    "/users/signup/cash/status"
+  );
+  return response.data;
+}
+
+export type CashSignupPreview = {
+  status: "pending" | "confirmed";
+  name: string;
+  email: string;
+  university?: string;
+  faculties: string[];
+  amountCents: number;
+  requestedAt: string;
+  confirmedAt: string | null;
+};
+
+// Admin only.
+export async function previewCashSignup(token: string) {
+  const response = await api.get<CashSignupPreview>(
+    `/users/signup/cash/${encodeURIComponent(token)}`
+  );
+  return response.data;
+}
+
+// Admin only.
+export async function confirmCashSignup(token: string) {
+  const response = await api.post(
+    `/users/signup/cash/${encodeURIComponent(token)}/confirm`
+  );
+  return response.data;
+}

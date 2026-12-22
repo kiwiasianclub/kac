@@ -11,11 +11,13 @@ import {
   useElements,
 } from "@stripe/react-stripe-js";
 import { ArrowLeft } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { useAuth } from "../auth/useAuth";
 import api from "../api/index";
 import { getImageByTag, peekImageByTag } from "../api/imageApi";
 import { getCurrentDigitalCardLink } from "../api/digitalCardApi";
 import { getMembershipPrice } from "../api/membershipPriceApi";
+import { createCashSignup, getCashSignupStatus } from "../api/cashSignupApi";
 import {
   IN_PERSON,
   NO_EXEC,
@@ -204,6 +206,13 @@ const SignUpForm = () => {
   const [errors, setErrors] = useState<Errors>({});
   // "I forgot my ..." ticked: the box is skipped and they are asked again later.
   const [forgot, setForgot] = useState({ studentId: false, upi: false });
+  // A student can be in more than one faculty.
+  const [faculties, setFaculties] = useState<string[]>([]);
+  // Paying in cash: the QR code an admin scans to confirm the payment.
+  const [cash, setCash] = useState<{
+    token: string;
+    amountCents: number;
+  } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -248,6 +257,30 @@ const SignUpForm = () => {
       active = false;
     };
   }, []);
+
+  // While the QR code is up, notice as soon as an admin has confirmed it.
+  useEffect(() => {
+    if (!cash || done) return;
+    let active = true;
+
+    const check = async () => {
+      try {
+        const { status } = await getCashSignupStatus();
+        if (active && status === "confirmed") {
+          setDone(true);
+          void refresh();
+        }
+      } catch {
+        // Try again on the next tick.
+      }
+    };
+
+    const timer = setInterval(check, 3000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [cash, done, refresh]);
 
   useEffect(() => {
     if (!done) return;
@@ -324,7 +357,7 @@ const SignUpForm = () => {
       }
     }
     if (isStudent) {
-      if (!form.faculty) found.faculty = "Select your faculty.";
+      if (faculties.length === 0) found.faculty = "Select your faculty.";
       if (!form.yearOfStudy) found.yearOfStudy = "Select your year of study.";
     }
     if (!form.signUpMethod) found.signUpMethod = "Select one.";
@@ -364,7 +397,7 @@ const SignUpForm = () => {
     const profile = normalizeMemberProfile({
       ...form,
       email,
-      faculties: isStudent && form.faculty ? [form.faculty] : [],
+      faculties: isStudent ? faculties : [],
       studentId: isUoa && !forgot.studentId ? form.studentId : "",
       upi: isUoa && !forgot.upi ? form.upi : "",
       yearOfStudy: isStudent ? form.yearOfStudy : "",
@@ -421,6 +454,24 @@ const SignUpForm = () => {
     }
 
     return paymentIntent.id;
+  };
+
+  // "Paying via cash": needs every detail filled in, but not the card.
+  const startCash = async () => {
+    if (submitting) return;
+    setSubmitError(null);
+    const found = findErrors();
+    delete found.card;
+    if (showProblems(found)) return;
+
+    setSubmitting(true);
+    try {
+      setCash(await createCashSignup(details()));
+    } catch (error) {
+      setSubmitError(errorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -512,6 +563,42 @@ const SignUpForm = () => {
           <Link className="join-submit" to="/login?next=/signup">
             Log in or create account
           </Link>
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (cash) {
+    return (
+      <PageShell
+        title="Pay with Cash"
+        subtitle="Show this QR code to a KAC exec to finish joining."
+      >
+        <div className="join-cash">
+          <div className="join-cash-qr">
+            <QRCodeSVG
+              value={`${window.location.origin}/cash/${cash.token}`}
+              size={240}
+              level="M"
+              marginSize={2}
+              title="KAC cash sign-up QR code"
+            />
+          </div>
+          <p className="join-cash-amount">
+            Pay {formatMembershipPrice(cash.amountCents)} in cash
+          </p>
+          <p>
+            An exec will scan this code and confirm your payment. This page
+            updates by itself once they have.
+          </p>
+          <p className="join-cash-wait">Waiting for an exec to confirm…</p>
+          <button
+            type="button"
+            className="join-cash-link"
+            onClick={() => setCash(null)}
+          >
+            Back to my details
+          </button>
         </div>
       </PageShell>
     );
@@ -686,7 +773,22 @@ const SignUpForm = () => {
                   label="Faculty"
                   error={errors.faculty}
                 >
-                  {dropdown("faculty", "Select your faculty", FACULTY_OPTIONS)}
+                  <FormDropdown
+                    id="join-faculty"
+                    labelledBy="join-faculty-label"
+                    values={faculties}
+                    options={FACULTY_OPTIONS}
+                    placeholder="Select all that apply"
+                    invalid={!!errors.faculty}
+                    onChangeValues={(next) => {
+                      setFaculties(next);
+                      setErrors((current) => ({
+                        ...current,
+                        faculty: undefined,
+                      }));
+                      setSubmitError(null);
+                    }}
+                  />
                 </FormField>
                 <FormField
                   name="yearOfStudy"
@@ -813,6 +915,19 @@ const SignUpForm = () => {
           {errors.card && !paidIntentId && (
             <p className="join-error" role="alert">
               {errors.card}
+            </p>
+          )}
+          {!skipPayment && !paidIntentId && (
+            <p className="join-cash-line">
+              Paying via Cash?{" "}
+              <button
+                type="button"
+                className="join-cash-link"
+                onClick={startCash}
+                disabled={submitting}
+              >
+                Click here
+              </button>
             </p>
           )}
         </section>

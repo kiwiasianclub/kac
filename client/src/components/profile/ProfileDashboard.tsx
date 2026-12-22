@@ -238,8 +238,8 @@ export default function ProfileDashboard({
     setSuccessMessage(null);
   };
 
-  const setFaculty = (faculty: string) => {
-    setForm((current) => ({ ...current, faculties: [faculty] }));
+  const setFaculties = (faculties: string[]) => {
+    setForm((current) => ({ ...current, faculties }));
     setError(null);
     setSuccessMessage(null);
   };
@@ -431,10 +431,10 @@ export default function ProfileDashboard({
                       <FormDropdown
                         id="join-faculty"
                         labelledBy="join-faculty-label"
-                        value={form.faculties[0] ?? ""}
+                        values={form.faculties}
                         options={FACULTY_OPTIONS}
-                        placeholder="Select your faculty"
-                        onChange={setFaculty}
+                        placeholder="Select all that apply"
+                        onChangeValues={setFaculties}
                       />
                     </FormField>
                     <FormField

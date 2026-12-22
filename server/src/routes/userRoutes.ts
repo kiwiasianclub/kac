@@ -11,6 +11,12 @@ import {
   updateCurrentUser,
   updateUser,
 } from "../controllers/userController";
+import {
+  confirmCashSignup,
+  createCashSignup,
+  getMyCashSignupStatus,
+  previewCashSignup,
+} from "../controllers/cashSignupController";
 import { adminGuard } from "../middlewares/adminGuard";
 
 const router = express.Router();
@@ -25,5 +31,9 @@ router.put("/:id", adminGuard, updateUser);
 router.delete("/:id", adminGuard, deleteUser);
 router.post("/signup/check", checkSignup);
 router.post("/signup", createUser);
+router.post("/signup/cash", createCashSignup);
+router.get("/signup/cash/status", getMyCashSignupStatus);
+router.get("/signup/cash/:token", adminGuard, previewCashSignup);
+router.post("/signup/cash/:token/confirm", adminGuard, confirmCashSignup);
 
 export default router;

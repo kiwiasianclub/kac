@@ -11,7 +11,7 @@ import { isFreeMembershipEligible } from "../util/freeMembership";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
-const validateSignup = (body: Record<string, unknown>) =>
+export const validateSignup = (body: Record<string, unknown>) =>
   validateUserInput(body, {
     requireAll: true,
     requireYearOfStudy: true,
@@ -25,7 +25,7 @@ const FIELD_NAMES: Record<string, string> = {
   upi: "UPI",
 };
 
-const duplicateMessage = (field: string) =>
+export const duplicateMessage = (field: string) =>
   `An account with this ${FIELD_NAMES[field] ?? field} already exists.`;
 
 // Called by the join page before the card is charged, so that nobody pays and
@@ -71,9 +71,9 @@ export const checkSignup = async (req: Request, res: Response) => {
   }
 };
 
-type SignupValues = ReturnType<typeof validateSignup>["values"];
+export type SignupValues = ReturnType<typeof validateSignup>["values"];
 
-const memberFields = (
+export const memberFields = (
   googleUid: string,
   email: string,
   values: SignupValues

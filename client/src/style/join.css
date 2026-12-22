@@ -441,3 +441,63 @@
   background: var(--color-yellow-light);
   cursor: not-allowed;
 }
+
+/* "Paying via Cash? Click here" and the QR code page. */
+.join-cash-line {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+  color: var(--color-blue-medium);
+}
+
+.join-cash-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--color-blue-medium);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.join-cash-link:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.join-cash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--color-blue-medium);
+}
+
+.join-cash p {
+  margin: 0;
+}
+
+.join-cash-qr {
+  padding: 14px;
+  border: 3px solid var(--color-yellow-dark);
+  border-radius: 20px;
+  background: #fff;
+  line-height: 0;
+}
+
+.join-cash-qr svg {
+  width: min(240px, 70vw);
+  height: auto;
+}
+
+.join-cash-amount {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.join-cash-wait {
+  font-size: 0.9rem;
+  opacity: 0.7;
+}

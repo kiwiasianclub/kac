@@ -10,20 +10,25 @@ export type DropdownOption = {
 
 type FormDropdownProps = {
   id: string;
-  value: string;
+  value?: string;
   options: DropdownOption[];
   placeholder: string;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
+  // Pick several: give the chosen values and a handler for the new list.
+  values?: string[];
+  onChangeValues?: (values: string[]) => void;
   invalid?: boolean;
   labelledBy: string;
 };
 
 export default function FormDropdown({
   id,
-  value,
+  value = "",
   options,
   placeholder,
   onChange,
+  values,
+  onChangeValues,
   invalid,
   labelledBy,
 }: FormDropdownProps) {
@@ -34,8 +39,27 @@ export default function FormDropdown({
   const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
 
-  const selected = options.find((option) => option.value === value);
-  const SelectedIcon = selected?.icon;
+  const isMulti = !!values;
+  const isChosen = (optionValue: string) =>
+    isMulti ? values.includes(optionValue) : optionValue === value;
+  const selected = isMulti
+    ? options.find((option) => option.value === values[0])
+    : options.find((option) => option.value === value);
+  const SelectedIcon = isMulti ? undefined : selected?.icon;
+  const chosenCount = isMulti
+    ? options.filter((option) => values.includes(option.value)).length
+    : 0;
+  const triggerLabel = selected
+    ? chosenCount > 1
+      ? `${selected.label} +${chosenCount - 1}`
+      : selected.label
+    : "";
+  const triggerTitle = isMulti
+    ? options
+        .filter((option) => values.includes(option.value))
+        .map((option) => option.label)
+        .join(", ")
+    : undefined;
 
   const openList = () => {
     const box = rootRef.current?.getBoundingClientRect();
@@ -44,7 +68,7 @@ export default function FormDropdown({
     setActive(
       Math.max(
         0,
-        options.findIndex((option) => option.value === value)
+        options.findIndex((o) => isChosen(o.value))
       )
     );
     setOpen(true);
@@ -52,7 +76,17 @@ export default function FormDropdown({
 
   const choose = (index: number) => {
     const option = options[index];
-    if (option) onChange(option.value);
+    if (!option) return;
+    if (isMulti) {
+      // Stays open so several can be ticked; kept in the list's own order.
+      const next = new Set(values);
+      if (!next.delete(option.value)) next.add(option.value);
+      onChangeValues?.(
+        options.filter((o) => next.has(o.value)).map((o) => o.value)
+      );
+      return;
+    }
+    onChange?.(option.value);
     setOpen(false);
   };
 
@@ -115,6 +149,7 @@ export default function FormDropdown({
         aria-labelledby={labelledBy}
         aria-invalid={invalid || undefined}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
+        title={triggerTitle || undefined}
         className={`join-control join-dropdown-trigger${open ? " is-open" : ""}`}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={handleKeyDown}
@@ -122,7 +157,7 @@ export default function FormDropdown({
         {selected ? (
           <span className="join-dropdown-value">
             {SelectedIcon && <SelectedIcon aria-hidden="true" size={18} />}
-            <span>{selected.label}</span>
+            <span>{isMulti ? triggerLabel : selected.label}</span>
           </span>
         ) : (
           <span className="join-dropdown-placeholder">{placeholder}</span>
@@ -136,11 +171,12 @@ export default function FormDropdown({
           id={listId}
           ref={listRef}
           role="listbox"
+          aria-multiselectable={isMulti || undefined}
           aria-labelledby={labelledBy}
         >
           {options.map((option, index) => {
             const Icon = option.icon;
-            const isSelected = option.value === value;
+            const isSelected = isChosen(option.value);
 
             return (
               <li
