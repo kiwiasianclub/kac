@@ -10,6 +10,7 @@ import { useLayoutEffect } from "react";
 import { AuthProvider } from "../auth/AuthProvider.tsx";
 import Header from "./Header.tsx";
 import Footer from "./Footer.tsx";
+import MissingDetailsBanner from "./MissingDetailsBanner.tsx";
 
 import { AccountRoute } from "../auth/AccountRoute.tsx";
 
@@ -81,6 +82,7 @@ const Layout = () => {
 
   return (
     <div className="app-layout">
+      <MissingDetailsBanner />
       <Header />
       <main>
         <Outlet />

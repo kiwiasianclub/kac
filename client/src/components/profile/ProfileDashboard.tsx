@@ -1,6 +1,7 @@
 import type { ProfileSection } from "../../pages/Profile.tsx";
 import { CalendarDays, ChevronRight, Images } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useAuth } from "../../auth/useAuth.ts";
 import { fetchCurrentMember, updateCurrentMember } from "../../api/usersApi";
 import { getCurrentDigitalCardLink } from "../../api/digitalCardApi";
 import { getTicketsByUserId } from "../../api/ticketsApi";
@@ -145,6 +146,7 @@ const formatEventDate = (datetime?: string) => {
 export default function ProfileDashboard({
   activeSection,
 }: ProfileDashboardProps) {
+  const { reload } = useAuth();
   const [currentUser, setCurrentUser] = useState<CurrentMember | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<ProfileForm>(emptyProfileForm);
@@ -240,7 +242,10 @@ export default function ProfileDashboard({
       studentId: form.university === UOA ? form.studentId : "",
       upi: form.university === UOA ? form.upi : "",
     });
-    const validationErrors = getMemberValidationErrors(normalizedForm);
+    // A student ID or UPI skipped at sign-up can stay empty for now.
+    const validationErrors = getMemberValidationErrors(normalizedForm, {
+      optionalStudentIds: true,
+    });
 
     // The same checks the join page makes.
     if (!form.gender) validationErrors.push("Select your gender.");
@@ -248,10 +253,15 @@ export default function ProfileDashboard({
       validationErrors.push("Select your year of study.");
     }
     if (form.university === UOA) {
-      if (!/^[0-9]{7,9}$/.test(form.studentId)) {
+      const hadStudentId = !!currentUser.studentId;
+      const hadUpi = !!currentUser.upi;
+      if (
+        (hadStudentId || form.studentId) &&
+        !/^[0-9]{7,9}$/.test(form.studentId)
+      ) {
         validationErrors.push("Your student ID is 7 to 9 digits.");
       }
-      if (!/^[a-z]{3,4}[0-9]{3}$/i.test(form.upi)) {
+      if ((hadUpi || form.upi) && !/^[a-z]{3,4}[0-9]{3}$/i.test(form.upi)) {
         validationErrors.push("A UPI looks like abcd123.");
       }
     }
@@ -280,6 +290,8 @@ export default function ProfileDashboard({
 
       setCurrentUser(updatedMember);
       setForm(createProfileForm(updatedMember));
+      // So the "please add your ..." banner goes once they have.
+      void reload();
       setSuccessMessage("Details updated.");
     } catch (requestError) {
       setError(getErrorMessage(requestError));

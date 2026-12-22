@@ -9,6 +9,7 @@ export interface AuthContextType {
   loading: boolean;
   logout: () => void;
   refresh: () => Promise<void>;
+  reload: () => Promise<void>;
   role: Role;
 }
 
@@ -18,5 +19,6 @@ export const AuthContext = createContext<AuthContextType>({
   loading: true,
   logout: () => {},
   refresh: async () => {},
+  reload: async () => {},
   role: "guest",
 });

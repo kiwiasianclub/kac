@@ -32,6 +32,12 @@ const CHOICE_FIELDS = {
 };
 
 type UserValidationOptions = {
+  // The sign-up form lets a member say they forgot their student ID or UPI.
+  // They are asked to add it later.
+  allowForgotIds?: boolean;
+  // When a member edits their own details, an empty student ID or UPI is just
+  // ignored (it never wipes a saved one).
+  optionalIds?: boolean;
   allowEmail?: boolean;
   allowLatestMembershipYear?: boolean;
   allowYearOfStudy?: boolean;
@@ -163,13 +169,14 @@ const validateStringField = (
   values: ValidatedUserFields,
   errors: string[],
   requireAll: boolean,
-  partial: boolean
+  partial: boolean,
+  optionalId: boolean
 ) => {
   const rule = STRING_RULES[field];
   const isRequired = "required" in rule && rule.required === true;
   const shouldRequire =
     field === "studentId" || field === "upi"
-      ? isStudentDetailsRequired(input)
+      ? isStudentDetailsRequired(input) && !optionalId
       : isRequired || requireAll;
 
   if (!hasOwn(input, field)) {
@@ -342,13 +349,20 @@ export const validateUserInput = (
   const requireAll = options.requireAll === true;
 
   (Object.keys(STRING_RULES) as StringUserField[]).forEach((field) => {
+    const forgotKey = field === "studentId" ? "forgotStudentId" : "forgotUpi";
+    const optionalId =
+      (field === "studentId" || field === "upi") &&
+      (options.optionalIds === true ||
+        (options.allowForgotIds === true && input[forgotKey] === true));
+
     validateStringField(
       input,
       field,
       values,
       errors,
       requireAll,
-      options.partial === true
+      options.partial === true,
+      optionalId
     );
   });
 

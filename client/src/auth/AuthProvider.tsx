@@ -12,6 +12,8 @@ export interface GoogleUser {
   hasAccount: boolean;
   // On the admin's free list and signed in with a verified Google email.
   freeMembership?: boolean;
+  // University of Auckland members who skipped these at sign-up.
+  missingDetails?: { studentId: boolean; upi: boolean };
   role: Role;
 }
 
@@ -47,6 +49,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  // Fetches the user again without showing the loading state.
+  const reload = fetchUser;
+
   const logout = () => {
     setUser(null);
     globalThis.location.href = "/api/auth/logout";
@@ -60,6 +65,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         loading,
         logout,
         refresh,
+        reload,
         role: user?.role ?? "guest",
       }}
     >

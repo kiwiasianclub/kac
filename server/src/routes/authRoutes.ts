@@ -268,6 +268,12 @@ router.get("/me", async (req, res) => {
   profile.freeMembership = await isFreeMembershipEligible(profile);
   profile.hasAccount = !!existingUser;
   profile.role = deriveRole(existingUser);
+  // University of Auckland members who skipped their student ID or UPI at
+  // sign-up are asked to add it.
+  profile.missingDetails =
+    existingUser && existingUser.university === "The University of Auckland"
+      ? { studentId: !existingUser.studentId, upi: !existingUser.upi }
+      : { studentId: false, upi: false };
 
   // Password accounts have no name of their own until they join the club.
   if (existingUser && isPasswordAccountId(profile.id)) {

@@ -12,7 +12,11 @@ import { isFreeMembershipEligible } from "../util/freeMembership";
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 const validateSignup = (body: Record<string, unknown>) =>
-  validateUserInput(body, { requireAll: true, requireYearOfStudy: true });
+  validateUserInput(body, {
+    requireAll: true,
+    requireYearOfStudy: true,
+    allowForgotIds: true,
+  });
 
 const FIELD_NAMES: Record<string, string> = {
   email: "email address",
@@ -84,8 +88,9 @@ const memberFields = (
   signUpMethod: values.signUpMethod,
   signedUpBy: values.signedUpBy,
   university: values.university!,
-  studentId: values.studentId!,
-  upi: values.upi!,
+  // Left out when the member said they forgot it.
+  studentId: values.studentId,
+  upi: values.upi,
   yearOfStudy: values.yearOfStudy!,
   faculties: values.faculties!,
   latestMembershipYear: getMembershipYear(),
@@ -363,7 +368,10 @@ const getAuthenticatedUser = async (req: Request) => {
 };
 
 export const updateCurrentUser = async (req: Request, res: Response) => {
-  const validation = validateUserInput(req.body, { allowYearOfStudy: true });
+  const validation = validateUserInput(req.body, {
+    allowYearOfStudy: true,
+    optionalIds: true,
+  });
 
   if (validation.errors.length > 0) {
     res.status(400).json({ message: validation.errors.join(" ") });
@@ -434,6 +442,8 @@ export const updateUser = async (req: Request, res: Response) => {
     allowLatestMembershipYear: true,
     allowYearOfStudy: true,
     partial: true,
+    // A member who skipped these at sign-up can still be edited.
+    optionalIds: true,
   });
   const updates: Record<string, unknown> = { ...validation.values };
 

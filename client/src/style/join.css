@@ -416,3 +416,28 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* "I forgot my ..." tick boxes under the student ID and UPI. */
+.join-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-top: 2px;
+  font-size: 0.9rem;
+  color: var(--color-blue-medium);
+  cursor: pointer;
+}
+
+.join-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-blue-medium);
+  cursor: pointer;
+}
+
+.join-control:disabled {
+  background: var(--color-yellow-light);
+  cursor: not-allowed;
+}

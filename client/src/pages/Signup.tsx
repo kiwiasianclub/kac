@@ -202,6 +202,8 @@ const SignUpForm = () => {
 
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<Errors>({});
+  // "I forgot my ..." ticked: the box is skipped and they are asked again later.
+  const [forgot, setForgot] = useState({ studentId: false, upi: false });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -280,6 +282,11 @@ const SignUpForm = () => {
     setSubmitError(null);
   };
 
+  const setForgotten = (field: "studentId" | "upi", checked: boolean) => {
+    setForgot((current) => ({ ...current, [field]: checked }));
+    if (checked) setField(field, "");
+  };
+
   const handleInput = (event: React.ChangeEvent<HTMLInputElement>) => {
     const field = event.target.name as keyof typeof emptyForm;
     setField(field, filterMemberFieldInput(field, event.target.value));
@@ -309,10 +316,10 @@ const SignUpForm = () => {
     if (!form.gender) found.gender = "Select your gender.";
     if (!form.university) found.university = "Select your university.";
     if (isUoa) {
-      if (!/^[0-9]{7,9}$/.test(form.studentId)) {
+      if (!forgot.studentId && !/^[0-9]{7,9}$/.test(form.studentId)) {
         found.studentId = "Your student ID is 7 to 9 digits.";
       }
-      if (!/^[a-z]{3,4}[0-9]{3}$/i.test(form.upi)) {
+      if (!forgot.upi && !/^[a-z]{3,4}[0-9]{3}$/i.test(form.upi)) {
         found.upi = "A UPI looks like abcd123.";
       }
     }
@@ -358,8 +365,8 @@ const SignUpForm = () => {
       ...form,
       email,
       faculties: isStudent && form.faculty ? [form.faculty] : [],
-      studentId: isUoa ? form.studentId : "",
-      upi: isUoa ? form.upi : "",
+      studentId: isUoa && !forgot.studentId ? form.studentId : "",
+      upi: isUoa && !forgot.upi ? form.upi : "",
       yearOfStudy: isStudent ? form.yearOfStudy : "",
     });
 
@@ -373,6 +380,8 @@ const SignUpForm = () => {
       university: profile.university,
       studentId: profile.studentId,
       upi: profile.upi,
+      forgotStudentId: isUoa && forgot.studentId,
+      forgotUpi: isUoa && forgot.upi,
       ...(isStudent ? { yearOfStudy: Number(profile.yearOfStudy) } : {}),
       signUpMethod: form.signUpMethod,
       signedUpBy: form.signedUpBy,
@@ -632,7 +641,18 @@ const SignUpForm = () => {
                   {textInput("studentId", {
                     placeholder: "Enter your student ID",
                     inputMode: "numeric",
+                    disabled: forgot.studentId,
                   })}
+                  <label className="join-check">
+                    <input
+                      type="checkbox"
+                      checked={forgot.studentId}
+                      onChange={(event) =>
+                        setForgotten("studentId", event.target.checked)
+                      }
+                    />
+                    I forgot my student ID
+                  </label>
                 </FormField>
                 <FormField
                   name="upi"
@@ -644,7 +664,18 @@ const SignUpForm = () => {
                     placeholder: "Enter your UPI",
                     autoCapitalize: "none",
                     autoCorrect: "off",
+                    disabled: forgot.upi,
                   })}
+                  <label className="join-check">
+                    <input
+                      type="checkbox"
+                      checked={forgot.upi}
+                      onChange={(event) =>
+                        setForgotten("upi", event.target.checked)
+                      }
+                    />
+                    I forgot my UPI
+                  </label>
                 </FormField>
               </>
             )}

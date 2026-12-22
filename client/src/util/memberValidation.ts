@@ -26,6 +26,8 @@ type MemberInputProps = {
 type MemberValidationOptions = {
   allowEmail?: boolean;
   allowLatestMembershipYear?: boolean;
+  // A student ID or UPI can be left empty (a member who forgot them).
+  optionalStudentIds?: boolean;
   requireYearOfStudy?: boolean;
 };
 
@@ -167,7 +169,10 @@ export const getMemberValidationErrors = (
   const errors: string[] = [];
   const isUoa = normalized.university === "The University of Auckland";
   const missingFields: string[] = REQUIRED_FIELDS.filter((field) => {
-    if (!isUoa && (field === "studentId" || field === "upi")) {
+    if (
+      (!isUoa || options.optionalStudentIds) &&
+      (field === "studentId" || field === "upi")
+    ) {
       return false;
     }
     return !normalized[field];
