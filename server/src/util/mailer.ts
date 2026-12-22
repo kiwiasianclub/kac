@@ -4,6 +4,8 @@
 // Swapping to another provider only means changing this one function.
 export type Mail = {
   to: string;
+  // Where a reply goes, when it should not go to the sending address.
+  replyTo?: string;
   subject: string;
   text: string;
   html: string;
@@ -27,6 +29,7 @@ export const sendMail = async (mail: Mail) => {
     body: JSON.stringify({
       from,
       to: [mail.to],
+      ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
       subject: mail.subject,
       text: mail.text,
       html: mail.html,

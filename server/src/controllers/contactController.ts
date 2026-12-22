@@ -1,10 +1,53 @@
 import { Contact } from "../model/contact";
 import { RequestHandler } from "express";
+import { notifyContact } from "../util/contactNotice";
+import { RateLimiter } from "../util/rateLimit";
+
+// The form is open to anyone, so each address can only send a few an hour.
+const contactByIp = new RateLimiter(60 * 60 * 1000, 8);
+const LIMITS = { name: 100, email: 254, message: 5000 } as const;
 
 export const addContact: RequestHandler = async (req, res) => {
+  const ip = req.ip ?? "unknown";
+  if (contactByIp.waitSeconds(ip) > 0) {
+    res
+      .status(429)
+      .json({ message: "Too many messages. Please try again later." });
+    return;
+  }
+  contactByIp.record(ip);
+
+  // Only the three fields the form has: nothing else is taken from the request.
+  const fields = {} as Record<keyof typeof LIMITS, string>;
+  for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
+    const value = req.body?.[key];
+    if (typeof value !== "string" || value.trim().length === 0) {
+      res.status(400).json({ message: "Please fill in every field." });
+      return;
+    }
+    if (value.length > LIMITS[key]) {
+      res.status(400).json({
+        message: `Your ${key} is too long (the limit is ${LIMITS[key]} characters).`,
+      });
+      return;
+    }
+    fields[key] = value.trim();
+  }
+
   try {
-    const newContact = new Contact(req.body);
+    const newContact = new Contact(fields);
     const savedContact = await newContact.save();
+
+    // The response is saved either way, so a failed email is only logged.
+    try {
+      await notifyContact({
+        ...fields,
+        createdAt: (savedContact as { createdAt?: Date }).createdAt,
+      });
+    } catch (error) {
+      console.error("Could not email the contact form notification:", error);
+    }
+
     res.status(201).json(savedContact);
   } catch (error) {
     console.error("Error adding contact: ", error);
