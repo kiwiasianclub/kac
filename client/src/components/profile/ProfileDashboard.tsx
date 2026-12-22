@@ -1,6 +1,8 @@
 import type { ProfileSection } from "../../pages/Profile.tsx";
 import { CalendarDays, ChevronRight, Images } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { useAuth } from "../../auth/useAuth.ts";
 import { fetchCurrentMember, updateCurrentMember } from "../../api/usersApi";
 import { getCurrentDigitalCardLink } from "../../api/digitalCardApi";
@@ -212,6 +214,21 @@ export default function ProfileDashboard({
     };
   }, []);
 
+  // Anything on the form that differs from what is saved.
+  const savedForm = currentUser ? createProfileForm(currentUser) : null;
+  const hasChanges =
+    !!savedForm &&
+    (Object.keys(savedForm) as (keyof ProfileForm)[]).some(
+      (key) => JSON.stringify(form[key]) !== JSON.stringify(savedForm[key])
+    );
+
+  const discardChanges = () => {
+    if (!currentUser) return;
+    setForm(createProfileForm(currentUser));
+    setError(null);
+    setSuccessMessage(null);
+  };
+
   const updateField = (field: ProfileTextField, value: string) => {
     setForm((current) => ({
       ...current,
@@ -345,7 +362,8 @@ export default function ProfileDashboard({
           </h2>
 
           <form
-            className="join-form font-alan-sans text-blue-medium"
+            id="profile-details-form"
+            className={`join-form font-alan-sans text-blue-medium${hasChanges ? " pb-32" : ""}`}
             onSubmit={handleSubmit}
             noValidate
           >
@@ -495,17 +513,56 @@ export default function ProfileDashboard({
                 {successMessage}
               </p>
             ) : null}
-
-            <div className="flex justify-center">
-              <button
-                className="button"
-                disabled={isSaving || !currentUser}
-                type="submit"
-              >
-                {isSaving ? "Updating..." : "Update Details >"}
-              </button>
-            </div>
           </form>
+
+          {createPortal(
+            <AnimatePresence>
+              {hasChanges && (
+                <motion.div
+                  key="profile-save-bar"
+                  role="alertdialog"
+                  aria-label="Unsaved changes"
+                  initial={{ y: "100%" }}
+                  animate={{ y: 0 }}
+                  exit={{ y: "100%" }}
+                  transition={{ type: "spring", stiffness: 380, damping: 36 }}
+                  className="fixed inset-x-0 bottom-0 z-[60] flex justify-center sm:px-6 sm:pb-6"
+                >
+                  <div className="flex w-full max-w-xl flex-col gap-3 rounded-t-3xl bg-blue-medium px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-yellow-light shadow-[0_-6px_24px_rgba(11,45,74,0.25)] sm:flex-row sm:items-center sm:justify-between sm:rounded-3xl sm:py-4">
+                    <div className="min-w-0">
+                      <p className="m-0 font-bold">
+                        Changes have been made. Save changes?
+                      </p>
+                      {error ? (
+                        <p className="m-0 mt-1 text-sm font-semibold text-red-300">
+                          {error}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-4 self-end sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={discardChanges}
+                        disabled={isSaving}
+                        className="w-auto! cursor-pointer bg-transparent! text-yellow-light! underline-offset-4 hover:underline disabled:opacity-60"
+                      >
+                        Discard
+                      </button>
+                      <button
+                        type="submit"
+                        form="profile-details-form"
+                        disabled={isSaving || !currentUser}
+                        className="w-auto! cursor-pointer rounded-full bg-yellow-dark! px-5 py-2 font-bold text-blue-medium! disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isSaving ? "Saving..." : "Save changes"}
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
         </section>
       )}
 
