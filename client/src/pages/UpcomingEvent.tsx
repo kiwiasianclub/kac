@@ -83,6 +83,10 @@ const EventSignupForm = ({
   const { hasAccount, user } = useAuth();
   const accountId = user?.id;
   const registrationRequired = sourceEvent.registrationRequired !== false;
+  // Sign-ups handled somewhere else: the button just opens that link.
+  const externalSignUpUrl = registrationRequired
+    ? ""
+    : (sourceEvent.signUpUrl ?? "").trim();
   const groupBuddyEnabled = sourceEvent.groupBuddyEnabled !== false;
   const dietaryRequirementsEnabled =
     sourceEvent.dietaryRequirementsEnabled !== false;
@@ -263,7 +267,7 @@ const EventSignupForm = ({
           : "Closed",
   };
 
-  const signUpsOpenBanner = registrationRequired &&
+  const signUpsOpenBanner = (registrationRequired || externalSignUpUrl) &&
     event.signUpStatus === "Open" && (
       <h2
         data-c="heading"
@@ -778,6 +782,30 @@ const EventSignupForm = ({
                     Your registration is saved. Return to this page to check
                     your status.
                   </p>
+                </div>
+              )}
+
+              {externalSignUpUrl && (
+                <div className="flex flex-1 items-center justify-center max-lg:order-2">
+                  {event.signUpStatus === "Waiting" && (
+                    <div className="flex flex-row gap-4 justify-center items-center mt-10">
+                      <LockKeyhole className="size-8" />
+                      <h2 className="uppercase text-2xl text-center">
+                        Sign-ups open on {event.dateSignOpen}
+                      </h2>
+                    </div>
+                  )}
+                  {event.signUpStatus === "Open" && (
+                    <a
+                      href={externalSignUpUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-c="event-button"
+                      className="shadow-reveal-button cursor-pointer w-fit! h-10 mt-8! rounded-3xl text-blue-medium pointer-fine:hover:text-yellow-light active:text-yellow-light bg-yellow-dark! duration-200 shadow-[2px_4px] shadow-yellow-medium pointer-fine:hover:shadow-gray-400 flex items-center py-2 px-6 lg:px-12 text-[0.95rem] lg:text-lg"
+                    >
+                      Sign up
+                    </a>
+                  )}
                 </div>
               )}
 

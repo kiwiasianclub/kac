@@ -19,6 +19,9 @@ const executiveSchema = new Schema(
     imageX: { type: Number, default: 50, min: 0, max: 100 },
     imageY: { type: Number, default: 50, min: 0, max: 100 },
     imageZoom: { type: Number, default: 1, min: 1, max: 3 },
+    // Position on the About page, set when an admin drags the cards. Executives
+    // without one (added since) come last, oldest first.
+    order: { type: Number },
   },
   { timestamps: true, versionKey: false }
 );

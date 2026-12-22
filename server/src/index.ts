@@ -8,10 +8,12 @@ import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import authRoutes from "./routes/authRoutes";
 import imageRoutes from "./routes/imageRoutes";
+import fontRoutes from "./routes/fontRoutes";
 import eventRoutes from "./routes/eventRoutes";
 import executivesRoutes from "./routes/executivesRoutes";
 import contentRoutes from "./routes/contentRoutes";
 import membershipPriceRoutes from "./routes/membershipPriceRoutes";
+import freeMemberRoutes from "./routes/freeMemberRoutes";
 import paymentRoutes from "./routes/paymentRoutes";
 import webhookRoutes from "./routes/webhookRoutes";
 import sponsorRoutes from "./routes/sponsorRoutes";
@@ -21,6 +23,9 @@ import instagramRoutes from "./routes/instagramRoutes";
 import userRoutes from "./routes/userRoutes";
 import { User } from "./model/user";
 import { Ticket } from "./model/ticket";
+import { FreeMember } from "./model/freeMember";
+import { Credential } from "./model/credential";
+import { isPasswordAccountId } from "./util/passwordAccount";
 
 // app config
 dotenv.config({ quiet: true });
@@ -122,7 +127,25 @@ passport.use(
     },
     async (_accessToken, _refreshToken, profile, done) => {
       try {
-        const existingUser = await User.findOne({ googleUid: profile.id });
+        let existingUser = await User.findOne({ googleUid: profile.id });
+
+        // Someone who joined with an email and password can also sign in with
+        // Google. Google has confirmed they own the email, so it is safe to
+        // give them the member record that was created with that email.
+        const googleEmail = profile.emails?.[0];
+        const verified =
+          googleEmail?.verified === true ||
+          (profile as any)._json?.email_verified === true;
+        if (!existingUser && googleEmail?.value && verified) {
+          const byEmail = await User.findOne({
+            email: googleEmail.value.toLowerCase(),
+          });
+          if (byEmail && isPasswordAccountId(byEmail.googleUid)) {
+            existingUser = byEmail;
+            profile.id = byEmail.googleUid;
+          }
+        }
+
         // Attach hasAccount flag so the callback route can redirect accordingly
         (profile as any).hasAccount = !!existingUser;
         return done(null, profile);
@@ -141,10 +164,12 @@ app.use("/api/payments", webhookRoutes); // webhook route must be registered bef
 app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/images", imageRoutes);
+app.use("/api/fonts", fontRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/executives", executivesRoutes);
 app.use("/api/contents", contentRoutes);
 app.use("/api/membership-price", membershipPriceRoutes);
+app.use("/api/free-members", freeMemberRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/sponsors", sponsorRoutes);
 app.use("/api/contacts", contactRoutes);
@@ -158,6 +183,8 @@ mongoClientPromise
     console.log("Connected to MongoDB");
 
     await Ticket.createIndexes();
+    await Credential.createIndexes();
+    await FreeMember.createIndexes();
 
     app.listen(port, "0.0.0.0", () => {
       console.log(`Server application listening on port ${port}`);

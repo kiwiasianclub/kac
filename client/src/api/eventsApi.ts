@@ -22,6 +22,7 @@ export interface Event {
   photosPublished?: boolean | null;
   photosPublishAt?: string | null;
   registrationRequired?: boolean;
+  signUpUrl?: string;
   groupBuddyEnabled?: boolean;
   dietaryRequirementsEnabled?: boolean;
   customQuestions?: EventQuestion[];

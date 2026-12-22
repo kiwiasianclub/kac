@@ -6,6 +6,7 @@ import { Ticket } from "../model/ticket";
 import { User } from "../model/user";
 import { EventPaymentError, getEventTicketAmount } from "../util/eventPayment";
 import { getMembershipAmountCents } from "../util/membershipPrice";
+import { extendPendingSignup } from "../util/pendingCredential";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -76,6 +77,8 @@ export const createPaymentIntent: RequestHandler = async (req, res) => {
     } else {
       amount = await getMembershipAmountCents();
     }
+
+    if (type === "membership") await extendPendingSignup(googleUid);
 
     const unusedPayment =
       type === "event_ticket"

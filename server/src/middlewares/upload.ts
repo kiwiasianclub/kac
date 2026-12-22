@@ -1,3 +1,4 @@
+import type { RequestHandler } from "express";
 import multer from "multer";
 
 const allowedMimeTypes = new Set([
@@ -22,3 +23,25 @@ export const upload = multer({
     cb(null, true);
   },
 });
+
+// Event photo uploads: the photo itself plus, when the browser already made
+// them, its two smaller copies. Everything else still sends just "image".
+const photoWithCopies = upload.fields([
+  { name: "image", maxCount: 1 },
+  { name: "display", maxCount: 1 },
+  { name: "small", maxCount: 1 },
+]);
+
+export const uploadWithCopies: RequestHandler[] = [
+  photoWithCopies,
+  (req, res, next) => {
+    const files = req.files as
+      Record<string, Express.Multer.File[] | undefined> | undefined;
+    req.file = files?.image?.[0];
+    res.locals.photoCopies = {
+      display: files?.display?.[0],
+      small: files?.small?.[0],
+    };
+    next();
+  },
+];

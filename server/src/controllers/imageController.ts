@@ -8,10 +8,34 @@ import { User } from "../model/user";
 import { s3BucketName, s3Client } from "../config/aws";
 import {
   deleteImageFiles,
+  keepPreparedCopies,
   makeImageCopies,
+  oneAtATime,
   signImageUrls,
 } from "../util/imageCopies";
+import { Event } from "../model/event";
+import {
+  eventYear,
+  galleryFilter,
+  galleryIsHidden,
+  photoYear,
+  photosArePublic,
+  sortGalleryPhotos,
+} from "../util/galleryPhotos";
+import { isAdminRequest } from "../middlewares/adminGuard";
 import { ZipWriter } from "../util/zipStream";
+
+const MAX_STORED_SIDE = 4000;
+
+// The browser reads when a photo was taken from its camera data and sends it as
+// text. Anything that is not a believable date is ignored.
+const parseTakenAt = (value: unknown) => {
+  if (typeof value !== "string") return null;
+  const date = new Date(value);
+  const year = date.getUTCFullYear();
+  if (Number.isNaN(date.getTime()) || year < 1990 || year > 2100) return null;
+  return date;
+};
 
 const compressImageIfPossible = async (file: Express.Multer.File) => {
   let fileBuffer = file.buffer;
@@ -36,12 +60,21 @@ const compressImageIfPossible = async (file: Express.Multer.File) => {
       // graphics) are kept lossless; photos get a very high quality setting so
       // little is lost. Smaller copies are made from this later.
       const isPng = mimeType === "image/png";
+      // Very large pictures (a full-size camera photo) are scaled down while
+      // they are read, which keeps the small API machine from running out of
+      // memory. 4000px is still bigger than any page shows.
       const { data, info } = await sharp(file.buffer)
         .rotate()
+        .resize({
+          width: MAX_STORED_SIDE,
+          height: MAX_STORED_SIDE,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
         .webp(
           isPng
             ? { lossless: true, effort: 4 }
-            : { quality: 95, smartSubsample: true, effort: 4 }
+            : { quality: 95, smartSubsample: true, effort: 2 }
         )
         .toBuffer({ resolveWithObject: true });
       fileBuffer = data;
@@ -58,6 +91,21 @@ const compressImageIfPossible = async (file: Express.Multer.File) => {
   }
   return { fileBuffer, mimeType, originalName, width, height };
 };
+
+const browserTypes = new Set(["image/webp", "image/jpeg"]);
+
+// The website now shrinks each event photo and makes its smaller copies before
+// sending, so the server only has to keep them. Photos sent any other way (or
+// by an older page) go through the server's own processing as before.
+const arrivesPrepared = (
+  req: Parameters<RequestHandler>[0],
+  res: Parameters<RequestHandler>[1]
+) =>
+  req.body?.processed === "true" &&
+  req.body?.galleryKey === "true" &&
+  !!req.file &&
+  browserTypes.has(req.file.mimetype) &&
+  !!res.locals.photoCopies;
 
 const normaliseOptionalString = (value: unknown) => {
   if (typeof value !== "string") return null;
@@ -160,7 +208,7 @@ const getAuthenticatedUser = async (req: Parameters<RequestHandler>[0]) => {
   return User.findOne({ googleUid: profile.id });
 };
 
-export const uploadImage: RequestHandler = async (req, res) => {
+const saveUploadedImage: RequestHandler = async (req, res) => {
   try {
     if (!req.file) {
       res.status(400).json({ message: "Image file is required" });
@@ -178,6 +226,18 @@ export const uploadImage: RequestHandler = async (req, res) => {
 
     const year = Number.parseInt(String(req.body.galleryYear), 10);
     const galleryYear = galleryKey && !Number.isNaN(year) ? year : undefined;
+
+    // The upload queue retries after a refresh or a dropped connection. If the
+    // first attempt did get saved, hand back that photo instead of a copy.
+    const takenAt = parseTakenAt(req.body.takenAt);
+    const clientUploadId = normaliseOptionalString(req.body.clientUploadId);
+    if (galleryKey && clientUploadId) {
+      const already = await Image.findOne({ clientUploadId });
+      if (already) {
+        res.status(200).json(await buildSignedImageResponse(already));
+        return;
+      }
+    }
 
     // galleryKey === false: slot mode — replace existing slot image for this tag.
     if (!galleryKey) {
@@ -198,8 +258,26 @@ export const uploadImage: RequestHandler = async (req, res) => {
       }
     }
 
-    const { fileBuffer, mimeType, originalName, width, height } =
-      await compressImageIfPossible(req.file);
+    const startedAt = Date.now();
+    const prepared = arrivesPrepared(req, res);
+    let stored;
+    if (prepared) {
+      // Only the picture's size is read (the header), nothing is decoded.
+      const { width = null, height = null } = await sharp(
+        req.file.buffer
+      ).metadata();
+      stored = {
+        fileBuffer: req.file.buffer,
+        mimeType: req.file.mimetype,
+        originalName: req.file.originalname,
+        width,
+        height,
+      };
+    } else {
+      stored = await compressImageIfPossible(req.file);
+    }
+    const { fileBuffer, mimeType, originalName, width, height } = stored;
+    const convertedAt = Date.now();
 
     const fileExtension = originalName.includes(".")
       ? originalName.split(".").pop()
@@ -218,6 +296,8 @@ export const uploadImage: RequestHandler = async (req, res) => {
       tag,
       galleryKey,
       galleryYear,
+      clientUploadId: galleryKey ? (clientUploadId ?? undefined) : undefined,
+      takenAt: galleryKey ? (takenAt ?? undefined) : undefined,
     });
 
     try {
@@ -236,7 +316,20 @@ export const uploadImage: RequestHandler = async (req, res) => {
       return;
     }
 
-    await tryMakingCopies(newImage, fileBuffer);
+    const uploadedAt = Date.now();
+
+    if (prepared) {
+      await keepPreparedCopies(newImage, res.locals.photoCopies);
+    } else {
+      // Smaller copies come from the photo as it was sent: it decodes faster
+      // than the converted one.
+      await tryMakingCopies(newImage, req.file.buffer);
+    }
+    console.log(
+      `Photo saved${prepared ? " (prepared by the browser)" : ""} in ${Date.now() - startedAt}ms ` +
+        `(convert ${convertedAt - startedAt}, upload ${uploadedAt - convertedAt}, ` +
+        `copies ${Date.now() - uploadedAt}) ${width}x${height}`
+    );
 
     const response = await buildSignedImageResponse(newImage);
     res.status(201).json(response);
@@ -249,11 +342,31 @@ export const uploadImage: RequestHandler = async (req, res) => {
   }
 };
 
+// Photos that still need processing go one at a time, however many are sent
+// together. Ones the browser already prepared need no waiting.
+export const uploadImage: RequestHandler = (req, res, next) => {
+  if (arrivesPrepared(req, res)) return saveUploadedImage(req, res, next);
+  return oneAtATime(async () => {
+    await saveUploadedImage(req, res, next);
+  });
+};
+
 export const getImageById: RequestHandler = async (req, res) => {
   try {
     const image = await Image.findById(req.params.id);
 
     if (!image) {
+      res.status(404).json({ message: "Image not found" });
+      return;
+    }
+
+    // Event photos stay private until the event's photos are published.
+    if (
+      image.galleryKey &&
+      image.tag &&
+      (await galleryIsHidden(image.tag, photoYear(image))) &&
+      !(await isAdminRequest(req))
+    ) {
       res.status(404).json({ message: "Image not found" });
       return;
     }
@@ -284,6 +397,94 @@ export const getImageByTag: RequestHandler = async (req, res) => {
   }
 };
 
+// Every photo the pages use (logo, mascot, sponsors, executives, event
+// pictures) in one reply, so a page does not ask for each one separately.
+// Gallery photos and profile pictures are not included.
+export const getSiteImages: RequestHandler = async (_req, res) => {
+  try {
+    const images = await Image.find({
+      galleryKey: { $ne: true },
+      tag: { $type: "string", $not: /^profile-image:/ },
+    }).sort({ uploadedAt: -1 });
+
+    // Newest first, so the first one seen for a tag is the one it shows.
+    const newest = new Map<string, any>();
+    for (const image of images) {
+      if (image.tag && !newest.has(image.tag)) newest.set(image.tag, image);
+    }
+
+    const entries = await Promise.all(
+      [...newest].map(
+        async ([tag, image]) =>
+          [tag, await buildSignedImageResponse(image)] as const
+      )
+    );
+    res.json(Object.fromEntries(entries));
+  } catch (error) {
+    console.error("Error fetching site images:", error);
+    res.status(500).json({ message: "Failed to fetch images" });
+  }
+};
+
+// `first` sends only the first few photos (in the order the event shows them),
+// so the page can start filling in while the rest are still being prepared.
+const galleryPhotos = async (
+  tag: string,
+  year: number,
+  options: { first?: number; sort?: string } = {}
+) => {
+  let images = await Image.find(galleryFilter(tag, year))
+    .sort({ uploadedAt: 1 })
+    .lean();
+
+  if (options.first) {
+    images = sortGalleryPhotos(images, options.sort).slice(0, options.first);
+  }
+
+  return Promise.all(
+    images.map(async (image) => ({
+      id: image._id,
+      originalName: image.originalName,
+      width: image.width,
+      height: image.height,
+      uploadedAt: image.uploadedAt,
+      takenAt: image.takenAt ?? null,
+      pinned: image.pinned === true,
+      ...(await signImageUrls(image)),
+    }))
+  );
+};
+
+// Lets the event page ask for the photos at the same time as the event itself.
+export const getGalleryImagesByEvent: RequestHandler = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.eventId)
+      .select("title datetime gallerySort photosPublished photosPublishAt")
+      .lean();
+    if (!event) {
+      res.status(404).json({ message: "Event not found." });
+      return;
+    }
+
+    // Until the photos are published only admins get them.
+    if (!photosArePublic(event) && !(await isAdminRequest(req))) {
+      res.json([]);
+      return;
+    }
+
+    const first = Number.parseInt(String(req.query.first ?? ""), 10);
+    res.json(
+      await galleryPhotos(event.title, eventYear(event.datetime), {
+        first: first > 0 ? Math.min(first, 200) : undefined,
+        sort: event.gallerySort ?? undefined,
+      })
+    );
+  } catch (error) {
+    console.error("Error fetching event gallery:", error);
+    res.status(500).json({ message: "Failed to fetch gallery images" });
+  }
+};
+
 export const getGalleryImagesByTagAndYear: RequestHandler = async (
   req,
   res
@@ -305,40 +506,12 @@ export const getGalleryImagesByTagAndYear: RequestHandler = async (
       return;
     }
 
-    const start = new Date(Date.UTC(year, 0, 1));
-    const end = new Date(Date.UTC(year + 1, 0, 1));
-
-    const images = await Image.find({
-      tag,
-      galleryKey: true,
-      // Older photos have no galleryYear, so go by when they were uploaded.
-      $or: [
-        { galleryYear: year },
-        { galleryYear: null, uploadedAt: { $gte: start, $lt: end } },
-      ],
-    })
-      .sort({ uploadedAt: 1 })
-      .lean();
-
-    if (!images.length) {
+    if ((await galleryIsHidden(tag, year)) && !(await isAdminRequest(req))) {
       res.json([]);
       return;
     }
 
-    const mappedImages = await Promise.all(
-      images.map(async (image) => {
-        return {
-          id: image._id,
-          originalName: image.originalName,
-          width: image.width,
-          height: image.height,
-          uploadedAt: image.uploadedAt,
-          ...(await signImageUrls(image)),
-        };
-      })
-    );
-
-    res.json(mappedImages);
+    res.json(await galleryPhotos(tag, year));
   } catch (error) {
     console.error("Error fetching gallery images:", error);
     res.status(500).json({ message: "Failed to fetch gallery images" });
@@ -403,7 +576,11 @@ export const uploadCurrentProfileImage: RequestHandler = async (req, res) => {
 
 export const listImages: RequestHandler = async (req, res) => {
   try {
-    const images = await Image.find().sort({ uploadedAt: -1 }).lean();
+    // Event photos are only listed for admins.
+    const filter = (await isAdminRequest(req))
+      ? {}
+      : { galleryKey: { $ne: true } };
+    const images = await Image.find(filter).sort({ uploadedAt: -1 }).lean();
     res.json(images);
   } catch (error) {
     console.error("Error listing images:", error);
@@ -545,6 +722,15 @@ export const downloadGalleryImage: RequestHandler = async (req, res) => {
       return;
     }
 
+    if (
+      image.tag &&
+      (await galleryIsHidden(image.tag, photoYear(image))) &&
+      !(await isAdminRequest(req))
+    ) {
+      res.status(404).json({ message: "Photo not found" });
+      return;
+    }
+
     const jpeg = await photoAsJpeg(image);
     res.attachment(photoFileName(image));
     res.send(jpeg);
@@ -563,7 +749,23 @@ export const downloadGalleryZip: RequestHandler = async (req, res) => {
       return;
     }
 
-    const found = await Image.find({ _id: { $in: ids }, galleryKey: true });
+    let found = await Image.find({ _id: { $in: ids }, galleryKey: true });
+    if (!(await isAdminRequest(req))) {
+      // Leave out photos from events that have not published theirs yet.
+      const hidden = new Map<string, boolean>();
+      const visible = [];
+      for (const image of found) {
+        const key = `${image.tag}|${photoYear(image)}`;
+        if (!hidden.has(key)) {
+          hidden.set(
+            key,
+            !!image.tag && (await galleryIsHidden(image.tag, photoYear(image)))
+          );
+        }
+        if (!hidden.get(key)) visible.push(image);
+      }
+      found = visible;
+    }
     const byId = new Map(found.map((image) => [String(image._id), image]));
     const images = ids.flatMap((id) => byId.get(id) ?? []);
     if (images.length === 0) {
@@ -630,5 +832,26 @@ export const deleteGalleryImages: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("Error deleting gallery images:", error);
     res.status(500).json({ message: "Failed to delete photos" });
+  }
+};
+
+// Pins or unpins photos. Pinned photos are shown first in their gallery.
+export const pinGalleryImages: RequestHandler = async (req, res) => {
+  try {
+    const ids = readIds(req.body?.ids);
+    const pinned = req.body?.pinned;
+    if (ids.length === 0 || typeof pinned !== "boolean") {
+      res.status(400).json({ message: "ids and pinned are required" });
+      return;
+    }
+
+    const result = await Image.updateMany(
+      { _id: { $in: ids }, galleryKey: true },
+      { pinned }
+    );
+    res.json({ updated: result.modifiedCount });
+  } catch (error) {
+    console.error("Error pinning images:", error);
+    res.status(500).json({ message: "Failed to update photos" });
   }
 };

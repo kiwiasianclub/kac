@@ -37,6 +37,7 @@ export type EventRecord = {
   price?: number;
   status?: string | null;
   registrationRequired?: boolean;
+  signUpUrl?: string;
   groupBuddyEnabled?: boolean;
   dietaryRequirementsEnabled?: boolean;
   customQuestions?: EventQuestion[];
@@ -241,7 +242,11 @@ const EventPageWrapper = () => {
         // none of the sign-up parts.
         <UpcomingEvent
           key={`${id}-info`}
-          event={{ ...event, registrationRequired: false }}
+          event={{
+            ...event,
+            registrationRequired: false,
+            signUpUrl: undefined,
+          }}
           adminActions={adminActions}
         />
       ) : (

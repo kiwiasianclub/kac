@@ -22,6 +22,7 @@ const emptyForm = {
   releaseDatetime: "",
   infoReleaseDatetime: "",
   registrationRequired: true,
+  signUpUrl: "",
   groupBuddyEnabled: true,
   dietaryRequirementsEnabled: true,
   customQuestions: [] as EventQuestion[],
@@ -90,6 +91,7 @@ const toFormState = (event?: CreatedEvent | null) =>
             : event.infoReleaseDatetime
         ),
         registrationRequired: event.registrationRequired !== false,
+        signUpUrl: event.signUpUrl ?? "",
         groupBuddyEnabled: event.groupBuddyEnabled !== false,
         dietaryRequirementsEnabled: event.dietaryRequirementsEnabled !== false,
         customQuestions: (event.customQuestions ?? []).map((question) => ({
@@ -171,6 +173,25 @@ export default function EventFormModal({
       return;
     }
 
+    let signUpUrl = "";
+    if (!form.registrationRequired) {
+      const typed = form.signUpUrl.trim();
+      const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(typed)
+        ? typed
+        : `https://${typed}`;
+      try {
+        const parsed = new URL(withScheme);
+        if (!typed || !/^https?:$/.test(parsed.protocol) || !parsed.hostname) {
+          throw new Error("bad url");
+        }
+        signUpUrl = withScheme;
+      } catch {
+        setActiveTab("info");
+        setError("Enter a valid web address for the sign up link.");
+        return;
+      }
+    }
+
     let capacity: number | null = null;
     if (form.capacity.trim() !== "") {
       const parsed = Number(form.capacity);
@@ -216,6 +237,7 @@ export default function EventFormModal({
       location: form.location.trim(),
       price: Number(form.price),
       registrationRequired: form.registrationRequired,
+      signUpUrl,
       groupBuddyEnabled: form.groupBuddyEnabled,
       dietaryRequirementsEnabled: form.dietaryRequirementsEnabled,
       customQuestions: form.customQuestions.map((question) => ({
@@ -476,6 +498,31 @@ export default function EventFormModal({
                   <span className="pointer-events-none absolute left-1 top-1 size-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
                 </span>
               </label>
+
+              {!form.registrationRequired && (
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="eventSignUpUrl"
+                      className="text-lg font-bold"
+                    >
+                      Sign Up Link
+                    </label>
+                    <RequiredChip />
+                  </div>
+                  <input
+                    id="eventSignUpUrl"
+                    required
+                    type="text"
+                    inputMode="url"
+                    name="signUpUrl"
+                    placeholder="https://"
+                    value={form.signUpUrl}
+                    onChange={handleChange}
+                    className={inputClass}
+                  />
+                </div>
+              )}
             </div>
             {activeTab === "details" && (
               <section

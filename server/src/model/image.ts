@@ -19,9 +19,13 @@ const imageSchema = new Schema(
     imageZoom: { type: Number },
     galleryKey: { type: Boolean, default: false, index: true },
     galleryYear: { type: Number }, // the year of the event it belongs to
+    pinned: { type: Boolean, default: false }, // shown first in the gallery
+    takenAt: { type: Date }, // when the photo was taken, from its camera data
     smallKey: { type: String }, // smaller copies, so pages load quickly
     displayKey: { type: String },
     copiesMade: { type: Boolean },
+    // Set by the upload queue, so a photo that is sent twice is only saved once.
+    clientUploadId: { type: String, index: true, sparse: true },
   },
   { versionKey: false }
 );

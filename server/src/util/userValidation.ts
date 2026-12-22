@@ -36,6 +36,9 @@ type UserValidationOptions = {
   allowLatestMembershipYear?: boolean;
   allowYearOfStudy?: boolean;
   requireAll?: boolean;
+  // Only the fields that are sent get checked (for example, the admin changing
+  // just the admin switch). A field that is sent must still be filled in.
+  partial?: boolean;
   requireYearOfStudy?: boolean;
 };
 
@@ -159,7 +162,8 @@ const validateStringField = (
   field: StringUserField,
   values: ValidatedUserFields,
   errors: string[],
-  requireAll: boolean
+  requireAll: boolean,
+  partial: boolean
 ) => {
   const rule = STRING_RULES[field];
   const isRequired = "required" in rule && rule.required === true;
@@ -169,7 +173,7 @@ const validateStringField = (
       : isRequired || requireAll;
 
   if (!hasOwn(input, field)) {
-    if (shouldRequire) {
+    if (shouldRequire && !partial) {
       errors.push(`${rule.label} is required.`);
     }
 
@@ -338,7 +342,14 @@ export const validateUserInput = (
   const requireAll = options.requireAll === true;
 
   (Object.keys(STRING_RULES) as StringUserField[]).forEach((field) => {
-    validateStringField(input, field, values, errors, requireAll);
+    validateStringField(
+      input,
+      field,
+      values,
+      errors,
+      requireAll,
+      options.partial === true
+    );
   });
 
   validateFaculties(input, values, errors, requireAll);

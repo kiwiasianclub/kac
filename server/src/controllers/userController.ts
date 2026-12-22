@@ -6,6 +6,8 @@ import { getMembershipYear } from "../util/date";
 import { deleteImagesByTag } from "../util/imageCleanup";
 import { validateUserInput } from "../util/userValidation";
 import { getDigitalCardLink } from "../util/digitalCard";
+import { confirmPasswordAccount } from "../util/pendingCredential";
+import { isFreeMembershipEligible } from "../util/freeMembership";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -65,6 +67,30 @@ export const checkSignup = async (req: Request, res: Response) => {
   }
 };
 
+type SignupValues = ReturnType<typeof validateSignup>["values"];
+
+const memberFields = (
+  googleUid: string,
+  email: string,
+  values: SignupValues
+) => ({
+  googleUid,
+  email,
+  firstName: values.firstName!,
+  lastName: values.lastName!,
+  mobileNumber: values.mobileNumber!,
+  gender: values.gender,
+  cardNumber: values.cardNumber,
+  signUpMethod: values.signUpMethod,
+  signedUpBy: values.signedUpBy,
+  university: values.university!,
+  studentId: values.studentId!,
+  upi: values.upi!,
+  yearOfStudy: values.yearOfStudy!,
+  faculties: values.faculties!,
+  latestMembershipYear: getMembershipYear(),
+});
+
 export const createUser = async (req: Request, res: Response) => {
   // Must be signed in via Google to create an account
   if (!req.isAuthenticated()) {
@@ -96,7 +122,10 @@ export const createUser = async (req: Request, res: Response) => {
 
   const validation = validateSignup(req.body);
 
-  if (!paymentIntentId || typeof paymentIntentId !== "string") {
+  // Execs and past execs on the admin's free list join without paying.
+  const free = !paymentIntentId && (await isFreeMembershipEligible(profile));
+
+  if (!free && (!paymentIntentId || typeof paymentIntentId !== "string")) {
     validation.errors.push("Payment details are required.");
   }
 
@@ -104,6 +133,24 @@ export const createUser = async (req: Request, res: Response) => {
     res.status(400).json({
       message: validation.errors.join(" "),
     });
+    return;
+  }
+
+  if (free) {
+    try {
+      const newUser = await User.create(
+        memberFields(googleUid, email, validation.values)
+      );
+      res.status(201).json(newUser);
+    } catch (err: any) {
+      if (err.code === 11000) {
+        const duplicateField = Object.keys(err.keyPattern || {})[0];
+        res.status(409).json({ message: duplicateMessage(duplicateField) });
+        return;
+      }
+      console.error("Error creating free member:", err);
+      res.status(500).json({ message: "Internal server error" });
+    }
     return;
   }
 
@@ -187,24 +234,12 @@ export const createUser = async (req: Request, res: Response) => {
   }
 
   try {
-    const newUser = await User.create({
-      googleUid,
-      email,
-      firstName: validation.values.firstName!,
-      lastName: validation.values.lastName!,
-      mobileNumber: validation.values.mobileNumber!,
-      gender: validation.values.gender,
-      cardNumber: validation.values.cardNumber,
-      signUpMethod: validation.values.signUpMethod,
-      signedUpBy: validation.values.signedUpBy,
-      university: validation.values.university!,
-      studentId: validation.values.studentId!,
-      upi: validation.values.upi!,
-      yearOfStudy: validation.values.yearOfStudy!,
-      faculties: validation.values.faculties!,
-      latestMembershipYear: getMembershipYear(),
-      // createdAt / updatedAt handled automatically by { timestamps: true }
-    });
+    const newUser = await User.create(
+      memberFields(googleUid, email, validation.values)
+    );
+
+    // A password sign-up becomes a real account now that it has paid.
+    await confirmPasswordAccount(googleUid);
 
     // Verify the local payment record belongs to the authenticated Google user
     try {
@@ -398,6 +433,7 @@ export const updateUser = async (req: Request, res: Response) => {
     allowEmail: true,
     allowLatestMembershipYear: true,
     allowYearOfStudy: true,
+    partial: true,
   });
   const updates: Record<string, unknown> = { ...validation.values };
 
@@ -545,7 +581,10 @@ export const renewCurrentUser = async (req: Request, res: Response) => {
     return;
   }
 
-  if (!paymentIntentId || typeof paymentIntentId !== "string") {
+  // Execs and past execs on the admin's free list renew without paying.
+  const free = !paymentIntentId && (await isFreeMembershipEligible(profile));
+
+  if (!free && (!paymentIntentId || typeof paymentIntentId !== "string")) {
     res.status(400).json({ message: "Payment details are required." });
     return;
   }
@@ -556,6 +595,21 @@ export const renewCurrentUser = async (req: Request, res: Response) => {
     res
       .status(404)
       .json({ message: "No account found. Please sign up instead." });
+    return;
+  }
+
+  if (free) {
+    try {
+      const updated = await User.findByIdAndUpdate(
+        currentUser._id,
+        { latestMembershipYear: getMembershipYear() },
+        { new: true }
+      );
+      res.json(updated);
+    } catch (error) {
+      console.error("Error renewing free membership:", error);
+      res.status(500).json({ message: "Failed to renew membership." });
+    }
     return;
   }
 

@@ -1,12 +1,14 @@
 import { RequestHandler } from "express";
+import mongoose from "mongoose";
 import { Executive } from "../model/executive";
 import { deleteImagesByTag } from "../util/imageCleanup";
 
 const normaliseRoleGroup = (value?: string) =>
-  (value || "other")
+  (value || "")
     .trim()
     .toLowerCase()
-    .replace(/[\s_-]+/g, "-");
+    .replace(/[\s_-]+/g, "-")
+    .slice(0, 40) || "other";
 
 export const addExec: RequestHandler = async (req, res, next) => {
   try {
@@ -81,6 +83,10 @@ export const deleteExec: RequestHandler = async (req, res, next) => {
 export const getAllExecs: RequestHandler = async (req, res, next) => {
   try {
     const executives = await Executive.find().sort({ createdAt: 1 }).lean();
+    const rank = (exec: { order?: number | null }) =>
+      typeof exec.order === "number" ? exec.order : Number.MAX_SAFE_INTEGER;
+    // Stable sort, so executives without an order stay oldest first.
+    executives.sort((a, b) => rank(a) - rank(b));
     const mappedExecs = executives.map((exec) => ({
       ...exec,
       id: exec._id,
@@ -92,5 +98,44 @@ export const getAllExecs: RequestHandler = async (req, res, next) => {
       message: "Error fetching executives.",
       error: err,
     });
+  }
+};
+
+// Body: { ids: string[] } - every executive, in the order they should appear.
+export const reorderExecs: RequestHandler = async (req, res) => {
+  const ids = req.body?.ids;
+  if (
+    !Array.isArray(ids) ||
+    ids.some((id) => typeof id !== "string" || !mongoose.isValidObjectId(id)) ||
+    new Set(ids).size !== ids.length
+  ) {
+    res.status(400).json({ message: "Send each executive id once." });
+    return;
+  }
+
+  try {
+    const existing = await Executive.find().select("_id").lean();
+    const sent = new Set<string>(ids);
+    if (
+      existing.length !== ids.length ||
+      !existing.every((exec) => sent.has(String(exec._id)))
+    ) {
+      res.status(409).json({
+        message:
+          "The executive list has changed. Refresh the page and try again.",
+      });
+      return;
+    }
+
+    await Executive.bulkWrite(
+      ids.map((id: string, index: number) => ({
+        updateOne: { filter: { _id: id }, update: { $set: { order: index } } },
+      })),
+      { timestamps: false }
+    );
+    res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error("[!] Error reordering executives: ", err);
+    res.status(500).json({ message: "Error saving the new order." });
   }
 };

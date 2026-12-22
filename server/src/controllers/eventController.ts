@@ -1,6 +1,8 @@
 import { Event } from "../model/event";
 import { RequestHandler } from "express";
+import type { QueryFilter } from "mongoose";
 import { isAdminRequest } from "../middlewares/adminGuard";
+import { eventYear, moveGalleryPhotos } from "../util/galleryPhotos";
 import { deleteImagesByTag } from "../util/imageCleanup";
 import {
   EventQuestionError,
@@ -13,11 +15,35 @@ const normaliseStatus = (value?: string) => {
   return value.trim().toLowerCase();
 };
 
+const cleanSignUpUrl = (value: unknown) => {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) return "";
+  try {
+    const url = new URL(text);
+    return url.protocol === "http:" || url.protocol === "https:" ? text : null;
+  } catch {
+    return null;
+  }
+};
+
 export const addEvent: RequestHandler = async (req, res, next) => {
   try {
     validateQuestionSettings(req.body);
     req.body.status = normaliseStatus(req.body.status);
     req.body.registrationRequired = req.body.registrationRequired !== false;
+    const signUpUrl = cleanSignUpUrl(req.body.signUpUrl);
+    if (req.body.registrationRequired) {
+      delete req.body.signUpUrl;
+    } else if (!signUpUrl) {
+      return res.status(400).json({
+        message: "Enter the web address (starting with https://) to sign up.",
+      });
+    } else {
+      req.body.signUpUrl = signUpUrl;
+    }
+    // New events keep their photos private until an admin publishes them.
+    req.body.photosPublished = false;
+    delete req.body.photosPublishAt;
 
     const newEvent = new Event(req.body);
     newEvent.imageUrl = `event-image:${newEvent._id}`;
@@ -45,10 +71,15 @@ export const updateEvent: RequestHandler = async (req, res, _next) => {
       "price",
       "capacity",
       "releaseDatetime",
+      "infoReleaseDatetime",
+      "photosPublished",
+      "photosPublishAt",
       "registrationRequired",
+      "signUpUrl",
       "groupBuddyEnabled",
       "dietaryRequirementsEnabled",
       "customQuestions",
+      "gallerySort",
     ] as const;
 
     const updates: Record<string, unknown> = {};
@@ -66,6 +97,42 @@ export const updateEvent: RequestHandler = async (req, res, _next) => {
       updates.registrationRequired = req.body.registrationRequired !== false;
     }
 
+    if ("registrationRequired" in req.body || "signUpUrl" in req.body) {
+      const existing = await Event.findById(req.params.id)
+        .select("registrationRequired signUpUrl")
+        .lean();
+      const needsUrl =
+        "registrationRequired" in req.body
+          ? req.body.registrationRequired === false
+          : existing?.registrationRequired === false;
+      if (needsUrl) {
+        const signUpUrl = cleanSignUpUrl(
+          "signUpUrl" in req.body ? req.body.signUpUrl : existing?.signUpUrl
+        );
+        if (!signUpUrl) {
+          return res.status(400).json({
+            message:
+              "Enter the web address (starting with https://) to sign up.",
+          });
+        }
+        updates.signUpUrl = signUpUrl;
+      } else {
+        updates.signUpUrl = "";
+      }
+    }
+
+    if ("photosPublished" in updates) {
+      updates.photosPublished = updates.photosPublished === true;
+    }
+    if ("photosPublishAt" in updates && updates.photosPublishAt !== null) {
+      const at = new Date(String(updates.photosPublishAt));
+      if (Number.isNaN(at.getTime())) {
+        return res.status(400).json({ message: "Invalid publish date." });
+      }
+      updates.photosPublishAt = at;
+    }
+
+    const before = await Event.findById(req.params.id).lean();
     const updatedEvent = await Event.findByIdAndUpdate(req.params.id, updates, {
       returnDocument: "after",
       runValidators: true,
@@ -73,6 +140,18 @@ export const updateEvent: RequestHandler = async (req, res, _next) => {
 
     if (!updatedEvent) {
       return res.status(404).json({ message: "Event not found." });
+    }
+
+    // The photos belong to the event's title and year, so they move with it.
+    if (before) {
+      try {
+        await moveGalleryPhotos(
+          { title: before.title, year: eventYear(before.datetime) },
+          { title: updatedEvent.title, year: eventYear(updatedEvent.datetime) }
+        );
+      } catch (moveError) {
+        console.error("[!] Could not move event photos: ", moveError);
+      }
     }
 
     res.status(200).json(updatedEvent);
@@ -94,9 +173,13 @@ export const deleteEvent: RequestHandler = async (req, res, _next) => {
       return res.status(404).json({ message: "Event not found." });
     }
 
-    const failedImageDeletes = event.imageUrl?.startsWith("event-image:")
+    let failedImageDeletes = event.imageUrl?.startsWith("event-image:")
       ? await deleteImagesByTag(event.imageUrl)
       : 0;
+    // The thumbnail is stored under its own tag.
+    failedImageDeletes += await deleteImagesByTag(
+      `event-thumbnail:${event._id}`
+    );
     await event.deleteOne();
 
     res.status(200).json({
@@ -123,8 +206,12 @@ export const getEventById: RequestHandler = async (req, res, _next) => {
     }
 
     const isAdmin = await isAdminRequest(req);
-    const isReleased =
-      !event.releaseDatetime || event.releaseDatetime <= new Date();
+    // Event info shows from infoReleaseDatetime (older events: releaseDatetime).
+    const showFrom =
+      event.infoReleaseDatetime === undefined
+        ? event.releaseDatetime
+        : event.infoReleaseDatetime;
+    const isReleased = !showFrom || showFrom <= new Date();
 
     if (!isAdmin && !isReleased) {
       // Unreleased events do not exists to non-admins.
@@ -154,10 +241,22 @@ export const getAllEvents: RequestHandler = async (req, res, _next) => {
     const now = new Date();
     const isAdmin = await isAdminRequest(req);
 
-    const filter = isAdmin
+    const filter: QueryFilter<any> = isAdmin
       ? {}
       : {
-          $or: [{ releaseDatetime: null }, { releaseDatetime: { $lte: now } }],
+          $or: [
+            { infoReleaseDatetime: { $lte: now } },
+            // saved with no info release date: show straight away
+            { infoReleaseDatetime: { $type: "null" } },
+            // saved before infoReleaseDatetime existed: use the old date
+            {
+              infoReleaseDatetime: { $exists: false },
+              $or: [
+                { releaseDatetime: null },
+                { releaseDatetime: { $lte: now } },
+              ],
+            },
+          ],
         };
 
     const events = await Event.find(filter).sort({ datetime: 1 }).lean();
