@@ -436,6 +436,65 @@ export const updateCurrentUser = async (req: Request, res: Response) => {
   }
 };
 
+// Fills in a missing student ID and/or UPI (asked for on the event sign-up
+// form). It only fills gaps: anything already saved is left alone.
+export const addMissingIds = async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const clean = (value: unknown) =>
+    typeof value === "string" ? value.trim() : "";
+  const studentId = clean(body.studentId);
+  const upi = clean(body.upi);
+
+  if (studentId && !/^[0-9]{7,9}$/.test(studentId)) {
+    res.status(400).json({ message: "Your student ID is 7 to 9 digits." });
+    return;
+  }
+  if (upi && !/^[a-z]{3,4}[0-9]{3}$/i.test(upi)) {
+    res.status(400).json({ message: "Your UPI looks like abcd123." });
+    return;
+  }
+
+  try {
+    const currentUser = await getAuthenticatedUser(req);
+
+    if (!currentUser) {
+      res.status(404).json({ message: "User not found" });
+      return;
+    }
+
+    const updates: Record<string, string> = {};
+    if (studentId && !currentUser.studentId) updates.studentId = studentId;
+    if (upi && !currentUser.upi) updates.upi = upi;
+
+    if (
+      Object.keys(updates).length === 0 ||
+      currentUser.university !== "The University of Auckland"
+    ) {
+      res.status(200).json(currentUser);
+      return;
+    }
+
+    const user = await User.findByIdAndUpdate(
+      currentUser._id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    res.status(200).json(user);
+  } catch (err: any) {
+    if (err.code === 11000) {
+      const duplicateField = Object.keys(err.keyPattern || {})[0];
+      res.status(409).json({
+        message: `An account with this ${duplicateField} already exists`,
+      });
+      return;
+    }
+
+    console.error("Error adding missing IDs:", err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
 export const updateUser = async (req: Request, res: Response) => {
   const validation = validateUserInput(req.body, {
     allowEmail: true,

@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  addMissingIds,
   checkSignup,
   createUser,
   deleteUser,
@@ -17,6 +18,7 @@ const router = express.Router();
 router.get("/me", getCurrentUser);
 router.get("/me/digital-card", getCurrentDigitalCardLink);
 router.put("/me", updateCurrentUser);
+router.patch("/me/ids", addMissingIds);
 router.post("/me/renew", renewCurrentUser);
 router.get("/", adminGuard, getUsers);
 router.put("/:id", adminGuard, updateUser);

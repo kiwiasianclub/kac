@@ -10,6 +10,12 @@ export async function updateCurrentMember(member: object) {
   return response.data;
 }
 
+// Fills in a missing student ID / UPI. Anything already saved is kept.
+export async function addMissingIds(ids: { studentId?: string; upi?: string }) {
+  const response = await api.patch("/users/me/ids", ids);
+  return response.data;
+}
+
 // Leave the payment out for a member on the free list.
 export async function renewCurrentMembership(paymentIntentId?: string) {
   const response = await api.post("/users/me/renew", { paymentIntentId });

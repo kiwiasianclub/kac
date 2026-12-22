@@ -12,7 +12,7 @@ import {
 } from "@stripe/react-stripe-js";
 import toast from "react-hot-toast";
 import { Link, useParams } from "react-router-dom";
-import { fetchCurrentMember } from "../api/usersApi";
+import { addMissingIds, fetchCurrentMember } from "../api/usersApi";
 import { renderAnswerHtml } from "../util/htmlFormat";
 
 import {
@@ -80,7 +80,12 @@ const EventSignupForm = ({
     latestMembershipYear: number | null;
   } | null>(null);
 
-  const { hasAccount, user } = useAuth();
+  const { hasAccount, user, reload } = useAuth();
+  // Members who left their student ID / UPI out at sign-up are asked here.
+  const [studentIdInput, setStudentIdInput] = useState("");
+  const [upiInput, setUpiInput] = useState("");
+  const askStudentId = !!user?.missingDetails?.studentId;
+  const askUpi = !!user?.missingDetails?.upi;
   const accountId = user?.id;
   const registrationRequired = sourceEvent.registrationRequired !== false;
   // Sign-ups handled somewhere else: the button just opens that link.
@@ -202,6 +207,18 @@ const EventSignupForm = ({
     latestMembershipYear !== null && latestMembershipYear >= eventYear;
 
   const validateDetails = () => {
+    if (askStudentId && studentIdInput.trim()) {
+      if (!/^[0-9]{7,9}$/.test(studentIdInput.trim())) {
+        setSubmitError("Your student ID is 7 to 9 digits.");
+        return false;
+      }
+    }
+    if (askUpi && upiInput.trim()) {
+      if (!/^[a-z]{3,4}[0-9]{3}$/i.test(upiInput.trim())) {
+        setSubmitError("Your UPI looks like abcd123.");
+        return false;
+      }
+    }
     if (dietaryRequirementsEnabled && !dietaryRequirements.trim()) {
       setSubmitError("Please enter your dietary requirements, or N/A.");
       return false;
@@ -303,6 +320,17 @@ const EventSignupForm = ({
     setIsSubmitting(true);
 
     try {
+      // Update their membership details first, so a clash is found before
+      // any payment is taken.
+      const idsToSave = {
+        studentId: askStudentId ? studentIdInput.trim() : "",
+        upi: askUpi ? upiInput.trim() : "",
+      };
+      if (idsToSave.studentId || idsToSave.upi) {
+        // The API client hands back the server's message as plain text.
+        await addMissingIds(idsToSave);
+      }
+
       if (requiresPayment && !completedPaymentId.current) {
         const { data } = await api.post<{
           clientSecret: string;
@@ -356,6 +384,7 @@ const EventSignupForm = ({
         error: null,
       });
       setCurrentStep(4);
+      if (askStudentId || askUpi) void reload();
     } catch (error) {
       const reason =
         typeof error === "string"
@@ -608,6 +637,61 @@ const EventSignupForm = ({
                       </div>
                     )}
                   </div>
+                  {(askStudentId || askUpi) && (
+                    <div className="flex flex-col gap-8 lg:flex-row lg:justify-between">
+                      {askStudentId && (
+                        <div className="flex flex-col gap-1 w-full lg:w-[50%]">
+                          <div>
+                            <label
+                              htmlFor="studentIdInput"
+                              className="text-lg font-bold"
+                            >
+                              Student ID
+                            </label>
+                            <p className="text-xs! text-gray-400">
+                              For example, 123456789.
+                            </p>
+                          </div>
+                          <input
+                            id="studentIdInput"
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={9}
+                            value={studentIdInput}
+                            onChange={(e) => setStudentIdInput(e.target.value)}
+                            placeholder="Enter your student ID"
+                            className="w-full py-2 border-t-0 border-l-0 border-r-0 border-b-yellow-dark border-2 outline-none"
+                          />
+                        </div>
+                      )}
+                      {askUpi && (
+                        <div className="flex flex-col gap-1 w-full lg:w-[50%]">
+                          <div>
+                            <label
+                              htmlFor="upiInput"
+                              className="text-lg font-bold"
+                            >
+                              UPI
+                            </label>
+                            <p className="text-xs! text-gray-400">
+                              For example, abcd123.
+                            </p>
+                          </div>
+                          <input
+                            id="upiInput"
+                            type="text"
+                            maxLength={7}
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            value={upiInput}
+                            onChange={(e) => setUpiInput(e.target.value)}
+                            placeholder="Enter your UPI"
+                            className="w-full py-2 border-t-0 border-l-0 border-r-0 border-b-yellow-dark border-2 outline-none"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {customQuestions.map((question) => (
                     <div key={question.id} className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-3">
