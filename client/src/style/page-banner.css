@@ -1,5 +1,4 @@
-/* The bar at the top of Events, Sponsors, FAQ and Contact. It runs up behind
-   the header, which is clear until the page is scrolled. */
+/* The bar at the top of Events, Sponsors, FAQ and Contact. */
 .page-banner {
   --banner-bg: var(--color-yellow-dark);
   background-color: var(--banner-bg);
@@ -29,7 +28,7 @@
   gap: 2rem;
   max-width: 1200px;
   margin: 0 auto;
-  padding: calc(var(--header-h, 6rem) + 0.25rem) 2rem 1rem;
+  padding: 1.25rem 2rem;
 }
 
 .page-banner__title {
@@ -46,7 +45,7 @@
 /* The picture is cropped to a landscape frame. */
 .page-banner__mascot {
   flex: 0 0 auto;
-  width: clamp(11rem, 22vw, 18rem);
+  width: clamp(10rem, 18vw, 15rem);
 }
 
 .page-banner__mascot .image-block {
@@ -78,7 +77,7 @@
     flex-direction: column;
     justify-content: center;
     gap: 0.75rem;
-    padding: calc(var(--header-h, 4.5rem) + 0.25rem) 1rem 1rem;
+    padding: 1.25rem 1rem 1.5rem;
     text-align: center;
   }
 

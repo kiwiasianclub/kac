@@ -45,7 +45,7 @@ const Header = () => {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const headerRef = useRef<HTMLDivElement>(null);
-  // These pages run their top banner up behind the bar. The bar is clear while
+  // The About page runs its photo up behind the bar. The bar is clear while
   // the page is at the top and turns into the normal bar once it scrolls.
   const path = location.pathname.replace(/\/+$/, "");
   const overPhoto = BANNER_PAGES.has(path);
@@ -422,12 +422,6 @@ const Header = () => {
   );
 };
 
-const BANNER_PAGES = new Set([
-  "/about",
-  "/events",
-  "/sponsors",
-  "/faq",
-  "/contact",
-]);
+const BANNER_PAGES = new Set(["/about"]);
 
 export default Header;
