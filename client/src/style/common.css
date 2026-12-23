@@ -666,6 +666,12 @@ p {
   text-transform: uppercase;
 }
 
+@media (max-width: 639px) {
+  .page-title {
+    text-align: center;
+  }
+}
+
 .form-error {
   align-items: center;
   color: #991b1b;

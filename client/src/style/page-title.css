@@ -41,9 +41,19 @@
     display: none;
   }
 
+  .page-title-inner {
+    display: block;
+  }
+
   .page-title-heading {
-    font-size: 2rem;
+    font-size: clamp(2rem, 10.5vw, 3rem);
+    line-height: 1.05;
     padding-left: 0;
+    text-align: center;
+  }
+
+  .page-title-heading--long {
+    font-size: clamp(1.75rem, 8vw, 2.4rem);
   }
 
   .page-title-section {
