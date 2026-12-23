@@ -1,8 +1,9 @@
 /* The bar at the top of Events, Sponsors, FAQ and Contact. */
 .page-banner {
   --banner-bg: var(--color-yellow-dark);
+  position: relative;
   background-color: var(--banner-bg);
-  margin-bottom: 2.5rem;
+  margin-bottom: 2rem;
 }
 
 .page-banner--events {
@@ -21,44 +22,33 @@
   --banner-bg: #b7dfa0;
 }
 
-.page-banner__inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 1.25rem 2rem;
+/* The picture fills the bar; the page colour covers the left and fades out. */
+.page-banner__bg {
+  position: absolute;
+  inset: 0;
 }
 
-.page-banner__title {
-  flex: 1 1 auto;
-  margin: 0;
-  color: var(--color-blue-medium);
-  font-family: var(--font-sans);
-  font-size: clamp(3rem, 7.5vw, 6.5rem);
-  font-weight: 700;
-  line-height: 1;
-  text-transform: uppercase;
+.page-banner__bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--banner-bg) 0%,
+    var(--banner-bg) 55%,
+    color-mix(in srgb, var(--banner-bg) 25%, transparent) 100%
+  );
 }
 
-/* The picture is cropped to a landscape frame. */
-.page-banner__mascot {
-  flex: 0 0 auto;
-  width: clamp(10rem, 18vw, 15rem);
-}
-
-.page-banner__mascot .image-block {
-  position: relative;
+.page-banner__bg .image-block {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 100%;
   margin: 0;
-  overflow: hidden;
-  border-radius: 0.75rem;
 }
 
-.page-banner__mascot .image-block img {
+.page-banner__bg .image-block img {
   display: block;
   width: 100%;
   height: 100%;
@@ -68,25 +58,42 @@
   transform-origin: var(--photo-x, 50%) var(--photo-y, 40%);
 }
 
+.page-banner__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 2rem 2rem;
+  /* The edit button on the picture stays clickable. */
+  pointer-events: none;
+}
+
+.page-banner__title {
+  margin: 0;
+  color: var(--color-blue-medium);
+  font-family: var(--font-sans);
+  font-size: clamp(3rem, 7.5vw, 6.5rem);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  pointer-events: auto;
+}
+
 @media (max-width: 639px) {
   .page-banner {
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .page-banner__bg::after {
+    background: color-mix(in srgb, var(--banner-bg) 78%, transparent);
   }
 
   .page-banner__inner {
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.75rem;
-    padding: 1.25rem 1rem 1.5rem;
+    padding: 1.5rem 1rem 1.5rem;
     text-align: center;
   }
 
   .page-banner__title {
-    flex: 0 0 auto;
     font-size: clamp(2.25rem, 10.5vw, 3.5rem);
-  }
-
-  .page-banner__mascot {
-    width: clamp(10rem, 48vw, 13rem);
   }
 }

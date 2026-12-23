@@ -9,8 +9,8 @@ const nameFor = (title: string) =>
     .replace(/^-+|-+$/g, "");
 
 /**
- * The coloured bar at the top of a page: the heading on the left and the
- * page's mascot on the right.
+ * The coloured bar at the top of a page: the heading on the left, with the
+ * page's picture fading in from the right behind it.
  */
 const PageBanner = ({
   title,
@@ -24,11 +24,11 @@ const PageBanner = ({
   mascotName?: string;
 }) => (
   <section className={`page-banner page-banner--${tone}`}>
+    <div className="page-banner__bg">
+      <TitleMascot name={mascotName ?? nameFor(title)} />
+    </div>
     <div className="page-banner__inner">
       <h1 className="page-banner__title">{title}</h1>
-      <div className="page-banner__mascot">
-        <TitleMascot name={mascotName ?? nameFor(title)} />
-      </div>
     </div>
   </section>
 );
