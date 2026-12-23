@@ -13,7 +13,7 @@ import {
 } from "../api/contentApi";
 import mockFaqs from "../placeholders/faqs.json";
 import { useAuth } from "../auth/useAuth";
-import PageTitle from "../components/PageTitle";
+import PageBanner from "../components/PageBanner";
 import SortableList from "../components/SortableList";
 import { indexAfterMove } from "../util/reorder";
 import { renderAnswerHtml } from "../util/htmlFormat";
@@ -217,7 +217,7 @@ const Faq = () => {
 
   return (
     <div className="faq-container mb-40">
-      <PageTitle title="FREQUENTLY ASKED QUESTIONS" />
+      <PageBanner title="FREQUENTLY ASKED QUESTIONS" />
       {isAdmin ? (
         <section className="faq-admin-panel" aria-label="FAQ admin controls">
           <div className="faq-admin-panel-header">

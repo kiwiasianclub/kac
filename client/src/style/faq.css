@@ -262,3 +262,9 @@
     width: 100%;
   }
 }
+
+/* The page banner runs the full width of the screen. */
+.faq-container > .page-banner {
+  margin-left: -1.5rem;
+  margin-right: -1.5rem;
+}

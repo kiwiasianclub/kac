@@ -8,7 +8,7 @@ import EditSponsorModal from "../components/EditSponsorModal";
 import NewSponsorModal from "../components/NewSponsorModal";
 import "../style/sponsors.css";
 import { ImageBlock } from "../components/image_block/ImageBlock";
-import PageTitle from "../components/PageTitle";
+import PageBanner from "../components/PageBanner";
 import {
   dedupeSponsorsByName,
   sponsorPageKey,
@@ -106,7 +106,7 @@ const Sponsors = () => {
   const marqueeSponsors = [...uniqueSponsors, ...uniqueSponsors];
   return (
     <div className="sponsors-page mb-40">
-      <PageTitle title="OUR SPONSORS" />
+      <PageBanner title="OUR SPONSORS" />
 
       {/* MARQUEE + OVERLAPPING MEMBERSHIP CARD */}
       <div className="sponsors-marquee-shell">

@@ -7,7 +7,7 @@ import "../style/contact.css";
 
 import { sendContact } from "../api/contactApi";
 import { useAuth } from "../auth/useAuth";
-import { TitleMascot } from "../components/TitleMascot.tsx";
+import PageBanner from "../components/PageBanner";
 
 /**
   Contact Page
@@ -77,20 +77,10 @@ const Contact = () => {
     <div className="min-h-screen bg-yellow-light">
       <title>Kiwi Asian Club - Contact</title>
 
+      <PageBanner title="CONTACT US" mascotName="contact" />
+
       <section className="section">
-        <h1 className="page-title !mb-4 lg:!mb-6 lg:pl-[clamp(1rem,4vw,6rem)]">
-          Contact Us
-        </h1>
-
-        <div className="flex flex-col items-center gap-6 lg:gap-10 pb-12 lg:flex-row lg:pl-[clamp(1rem,4vw,6rem)] lg:pr-[clamp(1rem,6vw,9rem)] lg:pb-24">
-          <div className="w-full max-w-[18rem] sm:max-w-[22rem] lg:w-1/3 lg:max-w-[28rem] shrink-0 flex justify-center items-center">
-            <TitleMascot
-              name="contact"
-              className="w-full"
-              style={{ width: "100%", height: "auto" }}
-            />
-          </div>
-
+        <div className="mx-auto flex w-full max-w-4xl flex-col items-center px-4 pb-12 lg:pb-24">
           <div
             data-c="contact-card"
             className="relative z-10 bg-white rounded-2xl px-10 py-8 shadow-[8px_8px] shadow-yellow-medium lg:px-[clamp(1.5rem,3.5vw,4rem)] lg:py-12 flex-1 w-full grid lg:rounded-4xl lg:z-0"

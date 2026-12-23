@@ -1,0 +1,75 @@
+/* The bar at the top of Events, Sponsors, FAQ and Contact. */
+.page-banner {
+  background: var(--color-yellow-dark);
+  border-radius: 0 0 40px 40px;
+  margin-bottom: 2.5rem;
+}
+
+.page-banner__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  min-height: 19rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2.5rem 2rem;
+}
+
+.page-banner__title {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--color-blue-medium);
+  font-family: var(--font-sans);
+  font-size: clamp(3rem, 7vw, 5.75rem);
+  font-weight: 700;
+  line-height: 1.02;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.page-banner__title--long {
+  font-size: clamp(2.25rem, 5vw, 4.25rem);
+}
+
+.page-banner__mascot {
+  flex: 0 0 auto;
+  width: clamp(12rem, 24vw, 19rem);
+}
+
+.page-banner__mascot .image-block {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  overflow: visible;
+}
+
+@media (max-width: 639px) {
+  .page-banner {
+    border-radius: 0 0 28px 28px;
+    margin-bottom: 1.5rem;
+  }
+
+  .page-banner__inner {
+    flex-direction: column;
+    justify-content: center;
+    gap: 1rem;
+    min-height: 0;
+    padding: 1.75rem 1rem 1.5rem;
+    text-align: center;
+  }
+
+  .page-banner__title {
+    flex: 0 0 auto;
+    font-size: clamp(2.25rem, 12vw, 3.5rem);
+  }
+
+  .page-banner__title--long {
+    font-size: clamp(1.9rem, 8.5vw, 2.6rem);
+  }
+
+  .page-banner__mascot {
+    width: clamp(8rem, 38vw, 11rem);
+  }
+}

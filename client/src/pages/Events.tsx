@@ -5,7 +5,7 @@ import { formatEventDateTime } from "../util/formatDate";
 
 import "../style/common.css";
 import "../style/events.css";
-import PageTitle from "../components/PageTitle";
+import PageBanner from "../components/PageBanner";
 
 import CreateEventModal from "../components/CreateEventModal.tsx";
 import { ImageBlock } from "../components/image_block/ImageBlock";
@@ -107,7 +107,7 @@ const Events = () => {
       <title>Kiwi Asian Club - Events</title>
 
       {/** Title **/}
-      <PageTitle title="OUR EVENTS" />
+      <PageBanner title="OUR EVENTS" />
 
       {/** Filters **/}
       <div className="events-content events-filters">
