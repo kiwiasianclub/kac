@@ -41,19 +41,24 @@
     display: none;
   }
 
+  .page-title-container {
+    padding: 0 1rem;
+  }
+
   .page-title-inner {
     display: block;
   }
 
   .page-title-heading {
-    font-size: clamp(2rem, 10.5vw, 3rem);
+    font-size: clamp(2.25rem, 12vw, 3.5rem);
     line-height: 1.05;
-    padding-left: 0;
+    padding: 0;
     text-align: center;
+    text-wrap: balance;
   }
 
   .page-title-heading--long {
-    font-size: clamp(1.75rem, 8vw, 2.4rem);
+    font-size: clamp(1.9rem, 8.5vw, 2.6rem);
   }
 
   .page-title-section {
