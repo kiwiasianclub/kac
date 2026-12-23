@@ -18,6 +18,7 @@ import {
 
 import api from "../api";
 import { createCashRenewal, getCashRenewalStatus } from "../api/cashSignupApi";
+import { getCurrentDigitalCardLink } from "../api/digitalCardApi";
 import { getMembershipPrice } from "../api/membershipPriceApi";
 import {
   checkRenewalDetails,
@@ -165,6 +166,9 @@ const RenewForm = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  // A new digital card is made every year.
+  const [digitalCardLink, setDigitalCardLink] = useState<string | null>(null);
+  const [isCardLinkReady, setIsCardLinkReady] = useState(false);
   const [newPayment, setNewPayment] = useState<string | null>(null);
   const [execs, setExecs] = useState<Exec[]>([]);
   const [priceCents, setPriceCents] = useState<number | null>(null);
@@ -228,6 +232,26 @@ const RenewForm = () => {
       active = false;
     };
   }, [userId, detailsReady]);
+
+  useEffect(() => {
+    if (!done) return;
+    let active = true;
+
+    getCurrentDigitalCardLink()
+      .then((link) => {
+        if (active) setDigitalCardLink(link);
+      })
+      .catch(() => {
+        if (active) setDigitalCardLink(null);
+      })
+      .finally(() => {
+        if (active) setIsCardLinkReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [done]);
 
   // While the QR code is up, notice as soon as an admin has confirmed it.
   useEffect(() => {
@@ -533,8 +557,24 @@ const RenewForm = () => {
         subtitle={`Thanks for renewing. Your ${year} membership is all set.`}
       >
         <div className="join-success">
-          <Link className="join-submit" to="/profile">
-            Go to my profile
+          <p>Here is the link for your digital KAC card:</p>
+          <p className="join-success-link">
+            {!isCardLinkReady ? (
+              "Loading your digital card link…"
+            ) : digitalCardLink ? (
+              <a
+                href={digitalCardLink}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {digitalCardLink}
+              </a>
+            ) : (
+              "Your digital card link will be available on your profile."
+            )}
+          </p>
+          <Link className="join-submit" to="/">
+            Back Home
           </Link>
         </div>
       </PageShell>
