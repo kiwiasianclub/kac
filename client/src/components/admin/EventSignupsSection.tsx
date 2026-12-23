@@ -1,3 +1,4 @@
+import { siteNowMs } from "../../util/siteClock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import toast from "react-hot-toast";
@@ -165,7 +166,7 @@ function EventRegistrations({ event }: { event: CreatedEvent }) {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"confirmed" | "waitlisted">("confirmed");
   const [attendance, setAttendance] = useState<"all" | "yes" | "no">("all");
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => siteNowMs());
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [toRemove, setToRemove] = useState<EventSignup | null>(null);
 
@@ -187,7 +188,7 @@ function EventRegistrations({ event }: { event: CreatedEvent }) {
 
       setRegistrations(data);
       setError(null);
-      setNow(Date.now());
+      setNow(siteNowMs());
 
       return true;
     } catch (requestError) {
@@ -212,7 +213,7 @@ function EventRegistrations({ event }: { event: CreatedEvent }) {
         if (active.current && request === requestNumber.current) {
           setRegistrations(data);
           setError(null);
-          setNow(Date.now());
+          setNow(siteNowMs());
         }
       })
       .catch((requestError: unknown) => {
@@ -226,7 +227,7 @@ function EventRegistrations({ event }: { event: CreatedEvent }) {
         }
       });
 
-    const clock = window.setInterval(() => setNow(Date.now()), 30_000);
+    const clock = window.setInterval(() => setNow(siteNowMs()), 30_000);
 
     return () => {
       window.clearInterval(clock);

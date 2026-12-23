@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { deleteMember, updateMember } from "../../api/usersApi";
 import { FACULTIES } from "../../constants/faculties";
-import { yearOfStudyLabel } from "../../constants/signup";
+import { GENDERS, UNIVERSITIES, YEARS_OF_STUDY } from "../../constants/signup";
 import {
   filterMemberFieldInput,
   getMemberInputProps,
+  getMemberValidationErrors,
 } from "../../util/memberValidation";
 import type { Member } from "./MemberColumns";
 
@@ -29,6 +30,84 @@ const getErrorMessage = (error: unknown) => {
   return "Something went wrong.";
 };
 
+type FormState = {
+  cardNumber: string;
+  email: string;
+  faculties: string[];
+  firstName: string;
+  gender: string;
+  isAdmin: boolean;
+  lastName: string;
+  latestMembershipYear: string;
+  mobileNumber: string;
+  studentId: string;
+  university: string;
+  upi: string;
+  yearOfStudy: string;
+};
+
+const buildForm = (member: Member): FormState => ({
+  cardNumber: member.cardNumber ?? "",
+  email: member.email,
+  faculties: member.faculties ?? [],
+  firstName: member.firstName,
+  gender: member.gender || member.pronouns || "",
+  isAdmin: member.isAdmin,
+  lastName: member.lastName,
+  latestMembershipYear:
+    member.latestMembershipYear === null ||
+    member.latestMembershipYear === undefined
+      ? ""
+      : String(member.latestMembershipYear),
+  mobileNumber: member.mobileNumber,
+  studentId: member.studentId ?? "",
+  university: member.university ?? "",
+  upi: member.upi ?? "",
+  yearOfStudy: member.yearOfStudy ? String(member.yearOfStudy) : "",
+});
+
+const sameList = (a: string[], b: string[]) =>
+  [...a].sort().join("|") === [...b].sort().join("|");
+
+type SelectFieldProps = {
+  className?: string;
+  label: string;
+  onChange: (value: string) => void;
+  options: { label: string; value: string }[];
+  value: string;
+};
+
+// A dropdown that also lists the member's saved answer when the list has
+// since changed (older sign-up forms), so it is never silently lost.
+function SelectField({
+  className = "",
+  label,
+  onChange,
+  options,
+  value,
+}: SelectFieldProps) {
+  const known = !value || options.some((option) => option.value === value);
+
+  return (
+    <label className={`grid gap-1 ${className}`}>
+      <span className={labelClass}>{label}</span>
+      <select
+        className={inputClass}
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
+        <option value="">—</option>
+        {known ? null : <option value={value}>{value}</option>}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export default function MemberDetailsModal({
   adminCount,
   isCurrentUser,
@@ -43,23 +122,8 @@ export default function MemberDetailsModal({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [form, setForm] = useState({
-    email: member.email,
-    faculties: member.faculties,
-    firstName: member.firstName,
-    isAdmin: member.isAdmin,
-    lastName: member.lastName,
-    latestMembershipYear:
-      member.latestMembershipYear === null
-        ? ""
-        : String(member.latestMembershipYear),
-    mobileNumber: member.mobileNumber,
-    gender: member.gender || member.pronouns || "",
-    studentId: member.studentId,
-    university: member.university,
-    upi: member.upi,
-    yearOfStudy: yearOfStudyLabel(member.yearOfStudy),
-  });
+  const [initial] = useState(() => buildForm(member));
+  const [form, setForm] = useState(initial);
   const isOnlyAdmin = member.isAdmin && adminCount <= 1;
   const adminChangeBlockedReason = isCurrentUser
     ? "You cannot remove admin access from your own account."
@@ -72,7 +136,7 @@ export default function MemberDetailsModal({
       ? "At least one admin account must remain."
       : null;
 
-  const updateField = (field: keyof typeof form, value: string | boolean) => {
+  const updateField = (field: keyof FormState, value: string | boolean) => {
     const nextValue =
       typeof value === "string" ? filterMemberFieldInput(field, value) : value;
 
@@ -100,12 +164,43 @@ export default function MemberDetailsModal({
       return;
     }
 
+    const errors = getMemberValidationErrors(form, {
+      allowEmail: true,
+      allowLatestMembershipYear: true,
+      optionalStudentIds: true,
+    }).filter((message) => message !== "Select at least one faculty.");
+
+    if (errors.length > 0) {
+      setError(errors.join(" "));
+      return;
+    }
+
+    // Only what changed is sent, so an old answer that no longer matches the
+    // lists is left alone unless the admin edits it.
+    const changes: Record<string, unknown> = {};
+    (Object.keys(form) as (keyof FormState)[]).forEach((field) => {
+      if (field === "faculties" || form[field] === initial[field]) return;
+      changes[field] =
+        typeof form[field] === "string"
+          ? (form[field] as string).trim()
+          : form[field];
+    });
+
+    const universityChanged = form.university !== initial.university;
+    if (universityChanged || !sameList(form.faculties, initial.faculties)) {
+      changes.university = form.university.trim();
+      changes.faculties = form.university === "None" ? [] : form.faculties;
+    }
+
+    if (Object.keys(changes).length === 0) {
+      onClose();
+      return;
+    }
+
     setIsSaving(true);
 
     try {
-      const updatedMember = await updateMember(member._id, {
-        isAdmin: form.isAdmin,
-      });
+      const updatedMember = await updateMember(member._id, changes);
 
       onSave(updatedMember);
       onClose();
@@ -202,7 +297,6 @@ export default function MemberDetailsModal({
                     }
                     required
                     value={form.firstName}
-                    disabled
                   />
                 </label>
 
@@ -216,19 +310,20 @@ export default function MemberDetailsModal({
                     }
                     required
                     value={form.lastName}
-                    disabled
                   />
                 </label>
 
                 <label className="grid gap-1">
-                  <span className={labelClass}>Email (Cannot edit)</span>
+                  <span className={labelClass}>Email</span>
                   <input
                     {...getMemberInputProps("email")}
                     className={inputClass}
+                    onChange={(event) =>
+                      updateField("email", event.target.value)
+                    }
                     required
                     type="email"
                     value={form.email}
-                    disabled
                   />
                 </label>
 
@@ -242,21 +337,19 @@ export default function MemberDetailsModal({
                     }
                     required
                     value={form.mobileNumber}
-                    disabled
                   />
                 </label>
 
-                <label className="grid gap-1 md:col-span-2">
-                  <span className={labelClass}>Gender</span>
-                  <input
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField("gender", event.target.value)
-                    }
-                    value={form.gender}
-                    disabled
-                  />
-                </label>
+                <SelectField
+                  className="md:col-span-2"
+                  label="Gender"
+                  onChange={(value) => updateField("gender", value)}
+                  options={GENDERS.map((gender) => ({
+                    label: gender,
+                    value: gender,
+                  }))}
+                  value={form.gender}
+                />
               </div>
             </section>
 
@@ -268,19 +361,22 @@ export default function MemberDetailsModal({
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <label className="grid gap-1">
-                  <span className={labelClass}>University</span>
-                  <input
-                    {...getMemberInputProps("university")}
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField("university", event.target.value)
-                    }
-                    required
-                    value={form.university}
-                    disabled
-                  />
-                </label>
+                <SelectField
+                  label="University"
+                  onChange={(value) => updateField("university", value)}
+                  options={UNIVERSITIES.map((university) => ({
+                    label: university,
+                    value: university,
+                  }))}
+                  value={form.university}
+                />
+
+                <SelectField
+                  label="Year of study"
+                  onChange={(value) => updateField("yearOfStudy", value)}
+                  options={YEARS_OF_STUDY}
+                  value={form.yearOfStudy}
+                />
 
                 <label className="grid gap-1">
                   <span className={labelClass}>UPI</span>
@@ -288,9 +384,7 @@ export default function MemberDetailsModal({
                     {...getMemberInputProps("upi")}
                     className={inputClass}
                     onChange={(event) => updateField("upi", event.target.value)}
-                    required
                     value={form.upi}
-                    disabled
                   />
                 </label>
 
@@ -302,22 +396,7 @@ export default function MemberDetailsModal({
                     onChange={(event) =>
                       updateField("studentId", event.target.value)
                     }
-                    required
                     value={form.studentId}
-                    disabled
-                  />
-                </label>
-
-                <label className="grid gap-1">
-                  <span className={labelClass}>Year of study</span>
-                  <input
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField("yearOfStudy", event.target.value)
-                    }
-                    required
-                    value={form.yearOfStudy}
-                    disabled
                   />
                 </label>
 
@@ -331,7 +410,6 @@ export default function MemberDetailsModal({
                     }
                     placeholder="No year"
                     value={form.latestMembershipYear}
-                    disabled
                   />
                 </label>
               </div>
@@ -349,7 +427,6 @@ export default function MemberDetailsModal({
                         className="h-4 w-4 accent-blue-medium"
                         onChange={() => toggleFaculty(faculty)}
                         type="checkbox"
-                        disabled
                       />
                       {faculty}
                     </label>
@@ -363,14 +440,10 @@ export default function MemberDetailsModal({
                 Sign-up answers
               </h3>
               <div className="grid gap-4 md:grid-cols-3">
+                {/* How and by whom someone signed up is a record, not editable. */}
                 {[
                   ["Signed up by", member.signedUpBy],
                   ["How they signed up", member.signUpMethod],
-                  ["KAC card number", member.cardNumber],
-                  // Only members from the old form have this answer.
-                  ...(member.physicalCard
-                    ? [["Has physical card (old form)", member.physicalCard]]
-                    : []),
                 ].map(([label, value]) => (
                   <label className="grid gap-1" key={label}>
                     <span className={labelClass}>{label}</span>
@@ -381,6 +454,32 @@ export default function MemberDetailsModal({
                     />
                   </label>
                 ))}
+
+                <label className="grid gap-1">
+                  <span className={labelClass}>KAC card number</span>
+                  <input
+                    {...getMemberInputProps("cardNumber")}
+                    className={inputClass}
+                    onChange={(event) =>
+                      updateField("cardNumber", event.target.value)
+                    }
+                    value={form.cardNumber}
+                  />
+                </label>
+
+                {/* Only members from the old form have this answer. */}
+                {member.physicalCard ? (
+                  <label className="grid gap-1">
+                    <span className={labelClass}>
+                      Has physical card (old form)
+                    </span>
+                    <input
+                      className={inputClass}
+                      disabled
+                      value={member.physicalCard}
+                    />
+                  </label>
+                ) : null}
               </div>
             </section>
 

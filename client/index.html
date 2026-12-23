@@ -7,7 +7,39 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#faf3d1" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link rel="preconnect" href="https://fonts.bunny.net" crossorigin />
+    <!-- The fonts start downloading alongside the page's own files. -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.bunny.net/css?family=alan-sans:300,400|amaranth:400,400i,700,700i|bitcount-single:100,200,300,400,500,600,700,800,900&display=swap"
+    />
+    <script>
+      // Ask for the page's data now, while the scripts are still downloading.
+      (function () {
+        var wanted = {
+          "/": [
+            "/contents/recent-event-slides",
+            "/contents/recent-event-titles",
+            "/sponsors",
+          ],
+          "/about": ["/contents/about-us-text", "/executives"],
+          "/sponsors": ["/sponsors"],
+          "/events": ["/events"],
+        };
+        var path = location.pathname.replace(/\/+$/, "") || "/";
+        var urls = wanted[path] || [];
+        window.__early = {};
+        urls.forEach(function (url) {
+          window.__early[url] = fetch("/api" + url, {
+            credentials: "same-origin",
+          }).then(function (res) {
+            if (!res.ok) throw new Error(String(res.status));
+            return res.json();
+          });
+          window.__early[url].catch(function () {});
+        });
+      })();
+    </script>
     <title>Kiwi Asian Club</title>
     <meta
       name="description"

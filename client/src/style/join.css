@@ -68,6 +68,14 @@
   color: var(--color-blue-medium);
 }
 
+button.join-home {
+  width: auto;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: inherit;
+}
+
 /* Card */
 .join-card {
   position: relative;
@@ -442,6 +450,7 @@
   cursor: not-allowed;
 }
 
+/* Apple Pay / Google Pay button above the card boxes. */
 /* "Paying via Cash? Click here" and the QR code page. */
 .join-cash-line {
   margin: 12px 0 0;

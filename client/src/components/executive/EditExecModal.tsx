@@ -38,6 +38,7 @@ interface ModalProps {
   onClose: () => void;
   onEdited?: () => void;
   customGroups?: string[];
+  groupCounts?: Record<string, number>;
 }
 
 export default function Modal({
@@ -45,6 +46,7 @@ export default function Modal({
   onClose,
   onEdited,
   customGroups,
+  groupCounts,
 }: Readonly<ModalProps>) {
   const { role } = useAuth();
   const [form, setForm] = useState<ExecFormValues>(emptyExecFormValues);
@@ -118,6 +120,7 @@ export default function Modal({
   return (
     <ExecFormModal
       customGroups={customGroups}
+      groupCounts={groupCounts}
       isOpen
       title="Edit Executive"
       submitLabel="Confirm"

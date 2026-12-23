@@ -5,6 +5,10 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import { loginWithPassword, registerWithPassword } from "../api/authApi";
 import FormField from "../components/join/FormField";
+import {
+  ForgotPasswordForm,
+  ResetPasswordForm,
+} from "../components/join/PasswordRecovery";
 import "../style/common.css";
 import "../style/join.css";
 import "../style/login.css";
@@ -23,16 +27,20 @@ const errorMessage = (error: unknown) => {
   return "Something went wrong. Please try again.";
 };
 
-type Mode = "login" | "signup";
+type Mode = "login" | "signup" | "forgot" | "reset";
+const MODES: Mode[] = ["login", "signup", "forgot", "reset"];
 
 export default function Login() {
   const { user, hasAccount, loading, refresh, logout } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
-  const mode: Mode = params.get("mode") === "signup" ? "signup" : "login";
+  const asked = params.get("mode") as Mode;
+  const mode: Mode = MODES.includes(asked) ? asked : "login";
   const next = safeNext(params.get("next"));
   const isSignup = mode === "signup";
+  const recovering = mode === "forgot" || mode === "reset";
+  const resetToken = params.get("token") ?? "";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,12 +57,14 @@ export default function Login() {
   // A member who is already signed in has nothing to do here. Someone signed
   // in without a membership yet stays, so they can switch account.
   useEffect(() => {
-    if (signedIn && hasAccount) navigate(next, { replace: true });
-  }, [signedIn, hasAccount, next, navigate]);
+    if (signedIn && hasAccount && !recovering)
+      navigate(next, { replace: true });
+  }, [signedIn, hasAccount, recovering, next, navigate]);
 
   const chooseMode = (value: Mode) => {
     const nextParams = new URLSearchParams(params);
     nextParams.set("mode", value);
+    nextParams.delete("token");
     setParams(nextParams, { replace: true });
     setErrors({});
     setAlert("");
@@ -106,16 +116,44 @@ export default function Login() {
           <ArrowLeft aria-hidden="true" size={18} />
           Home
         </Link>
-        <h1 className="join-title">{isSignup ? "Join Us" : "Log in"}</h1>
+        <h1 className="join-title">
+          {isSignup ? "Join Us" : recovering ? "Reset password" : "Log in"}
+        </h1>
         <p className="join-subtitle">
           {isSignup
             ? "Create your account to join KAC!"
-            : "Welcome back to KAC!"}
+            : recovering
+              ? "Choose a new password for your account."
+              : "Welcome back to KAC!"}
         </p>
       </header>
 
       <div className="join-card login-card">
-        {signedIn && !hasAccount ? (
+        {mode === "forgot" ? (
+          <ForgotPasswordForm
+            initialEmail={email}
+            onBack={() => chooseMode("login")}
+          />
+        ) : mode === "reset" ? (
+          resetToken ? (
+            <ResetPasswordForm
+              token={resetToken}
+              onDone={() => chooseMode("login")}
+              onAskAgain={() => chooseMode("forgot")}
+            />
+          ) : (
+            <div className="login-signed-in">
+              <p>This reset link is not complete. Ask for a new one.</p>
+              <button
+                type="button"
+                className="login-switch"
+                onClick={() => chooseMode("forgot")}
+              >
+                Get a new link
+              </button>
+            </div>
+          )
+        ) : signedIn && !hasAccount ? (
           <div className="login-signed-in">
             <p>
               You are signed in
@@ -248,6 +286,16 @@ export default function Login() {
                   </button>
                 </div>
               </FormField>
+
+              {!isSignup && (
+                <button
+                  type="button"
+                  className="login-forgot"
+                  onClick={() => chooseMode("forgot")}
+                >
+                  Forgot password?
+                </button>
+              )}
 
               {isSignup && (
                 <FormField

@@ -93,6 +93,9 @@ let items: UploadItem[] = [];
 const originals = new Map<string, File>();
 const prepared = new Map<string, PreparedPhoto>();
 const preparing = new Map<string, Promise<PreparedPhoto>>();
+// Photos the admin cancelled, and the request of the one being sent.
+const cancelled = new Set<string>();
+const requests = new Map<string, AbortController>();
 const listeners = new Set<() => void>();
 const uploadedListeners = new Set<(item: UploadItem) => void>();
 let running = 0;
@@ -160,13 +163,17 @@ async function run(id: string) {
     // Read before shrinking, which drops the camera data.
     const takenAt = await readTakenAt(original);
     const photo = await getPrepared(id);
+    if (cancelled.has(id)) return;
     if (photo.main.size > MAX_BYTES) {
       throw new UploadFailure("Too big (the limit is 5 MB)", false);
     }
     prepareNext();
 
     for (let attempt = 1; ; attempt++) {
+      if (cancelled.has(id)) return;
       change(id, { status: "uploading", progress: 0, message: undefined });
+      const request = new AbortController();
+      requests.set(id, request);
       try {
         await uploadGalleryPhoto(
           photo,
@@ -174,15 +181,25 @@ async function run(id: string) {
           item.year,
           id,
           takenAt,
-          (p) => change(id, { progress: p })
+          (p) => change(id, { progress: p }),
+          request.signal
         );
         break;
       } catch (error) {
         const failure = failureOf(error);
+        if (cancelled.has(id)) return;
         if (!failure.transient || attempt >= TRIES) throw failure;
         change(id, { message: `Trying again (${attempt}/${TRIES - 1})` });
         await sleep(attempt * 5000);
+      } finally {
+        requests.delete(id);
       }
+    }
+
+    if (cancelled.has(id)) {
+      // Cancelled just as it finished: the server has it, so refresh the lists.
+      clearAllEventCaches();
+      return;
     }
 
     originals.delete(id);
@@ -192,6 +209,7 @@ async function run(id: string) {
     clearAllEventCaches();
     uploadedListeners.forEach((listener) => listener(item));
   } catch (error) {
+    if (cancelled.has(id)) return;
     const failure = failureOf(error);
     change(id, {
       status: "error",
@@ -310,6 +328,26 @@ export function dismissUpload(id: string) {
   void deleteCopy(id);
   items = items.filter((entry) => entry.id !== id);
   emit();
+}
+
+// Stops a photo that is waiting or being sent, and removes it from the list.
+// One that has been fully sent and is only being saved cannot be taken back.
+export function cancelUpload(id: string) {
+  const item = items.find((entry) => entry.id === id);
+  if (!item || !isBusy(item)) return;
+  if (item.status === "uploading" && item.progress >= 100) return;
+  cancelled.add(id);
+  requests.get(id)?.abort();
+  originals.delete(id);
+  prepared.delete(id);
+  void deleteCopy(id);
+  items = items.filter((entry) => entry.id !== id);
+  emit();
+  pump();
+}
+
+export function cancelAllUploads() {
+  for (const item of items) cancelUpload(item.id);
 }
 
 export function clearFinishedUploads() {

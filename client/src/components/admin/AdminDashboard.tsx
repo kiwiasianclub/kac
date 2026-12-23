@@ -5,6 +5,7 @@ import MembershipPriceSection from "./MembershipPriceSection.tsx";
 import ResponsesSection from "./ResponseSection.tsx";
 import {
   CalendarDays,
+  Clock,
   ChartPie,
   DollarSign,
   Gift,
@@ -21,6 +22,7 @@ import FontsSection from "./FontsSection.tsx";
 import StatisticsSection from "./StatisticsSection.tsx";
 import ImagesSection from "./ImagesSection.tsx";
 import FreeMembersSection from "./FreeMembersSection.tsx";
+import TestClockSection from "./TestClockSection.tsx";
 
 type AdminDashboardProps = {
   activeSection: AdminSection;
@@ -89,6 +91,12 @@ export default function AdminDashboard({ activeSection }: AdminDashboardProps) {
       label: "Fonts",
       title: "Site Fonts",
     },
+    clock: {
+      description: "",
+      icon: Clock,
+      label: "Test Clock",
+      title: "Test Clock",
+    },
   };
 
   const section = sections[activeSection];
@@ -151,6 +159,8 @@ export default function AdminDashboard({ activeSection }: AdminDashboardProps) {
       {activeSection === "colours" && <ColoursSection />}
 
       {activeSection === "fonts" && <FontsSection />}
+
+      {activeSection === "clock" && <TestClockSection />}
     </main>
   );
 }

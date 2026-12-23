@@ -44,6 +44,11 @@ const Header = () => {
   >(() => new Set());
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLDivElement>(null);
+  // The About page runs its photo up behind the bar. The bar is clear while
+  // the page is at the top and turns into the normal bar once it scrolls.
+  const overPhoto = location.pathname.replace(/\/+$/, "") === "/about";
+  const [atTop, setAtTop] = useState(() => window.scrollY < 30);
   const [menuPath, setMenuPath] = useState(location.pathname);
   // Navigating away (including via browser back/forward) closes the drawer.
   if (menuPath !== location.pathname) {
@@ -148,8 +153,43 @@ const Header = () => {
     };
   }, [isProfileMenuOpen]);
 
+  useEffect(() => {
+    const onScroll = () => setAtTop(window.scrollY < 30);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // The page behind the bar needs to know how tall it is.
+  useEffect(() => {
+    const bar = headerRef.current;
+    if (!overPhoto || !bar) return;
+    const root = document.documentElement;
+    const measure = () =>
+      root.style.setProperty("--header-h", `${bar.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--header-h");
+    };
+  }, [overPhoto]);
+
+  const clear = overPhoto && atTop && !isMobileMenuOpen;
+
   return (
-    <div className="header sticky top-0 z-50 flex items-center gap-2 px-[1.59rem] py-3 lg:p-6 bg-yellow-light w-full">
+    <div
+      ref={headerRef}
+      style={
+        overPhoto
+          ? { marginBottom: "calc(var(--header-h, 0px) * -1)" }
+          : undefined
+      }
+      className={`header sticky top-0 z-50 flex items-center gap-2 px-[1.59rem] py-3 lg:p-6 w-full transition-colors duration-300 ${
+        clear ? "header--clear bg-transparent" : "bg-yellow-light"
+      }`}
+    >
       {/** MOBILE ONLY - profile shortcut, balances the hamburger on the right */}
       <div className="flex flex-1 justify-start lg:hidden">
         {!loading &&
@@ -182,7 +222,7 @@ const Header = () => {
           ) : (
             <Link
               aria-label="Sign in"
-              className="flex items-center text-blue-medium/35"
+              className={`flex items-center ${clear ? "text-white/80" : "text-blue-medium/35"}`}
               to="/login"
             >
               <CircleUserRound aria-hidden="true" size={38} strokeWidth={1.5} />
@@ -206,7 +246,9 @@ const Header = () => {
           </div>
           <div
             data-c="club-name"
-            className="flex-col font-sans! uppercase font-bold whitespace-nowrap m-0"
+            className={`flex-col font-sans! uppercase font-bold whitespace-nowrap m-0 transition-colors duration-300 ${
+              clear ? "text-white" : ""
+            }`}
           >
             <p className="text-base! leading-none!">Kiwi</p>
             <p className="text-base! leading-none!">Asian</p>

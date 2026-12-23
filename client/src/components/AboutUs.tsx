@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { Pencil } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import { getContent, updateContent } from "../api/contentApi";
+import { peekData } from "../api/earlyData";
 import { ImageBlock } from "./image_block/ImageBlock";
+import { TitleMascot } from "./TitleMascot";
 import kacoSilhouette from "../images/kaco-silhouette.png";
 import "../style/editable-title.css";
 import "../style/about-us.css";
@@ -25,8 +27,13 @@ const toParagraphs = (text: string) =>
 const AboutUs = () => {
   const { role } = useAuth();
   // null until the saved wording has arrived, so the default never flashes.
-  const [saved, setSaved] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+  // What this browser saw last time shows at once; the saved wording replaces
+  // it if it has changed.
+  const [saved, setSaved] = useState<string | null>(
+    () =>
+      peekData<{ content?: string }>(`/contents/${CONTENT_ID}`)?.content ?? null
+  );
+  const [ready, setReady] = useState(() => saved !== null);
   const text = saved ?? DEFAULT_TEXT;
   const [draft, setDraft] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -86,8 +93,8 @@ const AboutUs = () => {
 
   return (
     <section className="about-us" aria-label="About us">
-      <div className="about-us__row">
-        <div className="about-us__photo">
+      <div className="about-hero">
+        <div className="about-hero__bg">
           <ImageBlock
             pageKey="about-us"
             alt="Kiwi Asian Club"
@@ -96,25 +103,46 @@ const AboutUs = () => {
           />
         </div>
 
-        <div
-          className={`about-us__text font-alan-sans${ready ? " about-us__text--ready" : ""}`}
-        >
-          {toParagraphs(text).map((paragraph, index) => (
-            <p key={index}>{paragraph}</p>
-          ))}
+        <div className="about-hero__inner">
+          <div className="about-hero__copy">
+            <h1 className="about-hero__title">
+              About <span>Us</span>
+            </h1>
 
-          {role === "admin" && (
-            <button
-              type="button"
-              className="editable-title__edit-btn self-start"
-              onClick={openEditor}
-              title="Edit text"
-              aria-label="Edit About Us text"
+            <div
+              className={`about-hero__text font-alan-sans${ready ? " about-us__text--ready" : ""}`}
             >
-              <Pencil size={13} />
-            </button>
-          )}
+              {toParagraphs(text).map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+
+              {role === "admin" && (
+                <button
+                  type="button"
+                  className="editable-title__edit-btn self-start"
+                  onClick={openEditor}
+                  title="Edit text"
+                  aria-label="Edit About Us text"
+                >
+                  <Pencil size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="about-hero__mascot">
+            <TitleMascot name="about-us" />
+          </div>
         </div>
+
+        <svg
+          className="about-hero__wave"
+          viewBox="0 0 1440 80"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M0 80V40C240 0 480 0 720 28s480 40 720 4v48H0Z" />
+        </svg>
       </div>
 
       {isOpen &&

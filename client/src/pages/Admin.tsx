@@ -14,10 +14,21 @@ export type AdminSection =
   | "digital-card"
   | "images"
   | "colours"
-  | "fonts";
+  | "fonts"
+  | "clock";
 
 const Admin = () => {
-  const [activeSection, setActiveSection] = useState<AdminSection>("members");
+  const [activeSection, setActiveSection] = useState<AdminSection>(() => {
+    // Changing the test clock reloads the page; come back to the same section.
+    try {
+      const back = sessionStorage.getItem("kac-admin-section");
+      sessionStorage.removeItem("kac-admin-section");
+      if (back === "clock") return back;
+    } catch {
+      // Storage can be blocked.
+    }
+    return "members";
+  });
 
   return (
     <AdminRoute>

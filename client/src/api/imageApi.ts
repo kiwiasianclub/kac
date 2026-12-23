@@ -233,7 +233,8 @@ export async function uploadGalleryPhoto(
   year: number,
   uploadId: string,
   takenAt: string | null,
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal
 ) {
   const formData = new FormData();
   formData.append("image", photo.main);
@@ -252,6 +253,7 @@ export async function uploadGalleryPhoto(
   try {
     const response = await axios.post("/api/images", formData, {
       withCredentials: true,
+      signal,
       onUploadProgress: (event) => {
         if (event.total) {
           onProgress(Math.round((event.loaded / event.total) * 100));
@@ -261,6 +263,7 @@ export async function uploadGalleryPhoto(
     invalidateImageByTag(tag);
     return response.data;
   } catch (error) {
+    if (axios.isCancel(error)) throw new UploadFailure("Cancelled", false);
     if (!axios.isAxiosError(error))
       throw new UploadFailure("Upload failed", true);
     const status = error.response?.status;

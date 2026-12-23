@@ -1,3 +1,4 @@
+import { siteNow } from "../util/siteClock";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
@@ -110,7 +111,7 @@ const EventPageWrapper = () => {
         setEvent(eventData);
         setLoading(false);
 
-        if (new Date(eventData.datetime) > new Date()) {
+        if (new Date(eventData.datetime) > siteNow()) {
           setGalleryLoading(false);
           return;
         }
@@ -178,7 +179,7 @@ const EventPageWrapper = () => {
     return <div className="medium-content">Loading...</div>;
   }
 
-  const now = new Date();
+  const now = siteNow();
   const eventDateTime = new Date(event.datetime);
 
   const handleDelete = async () => {

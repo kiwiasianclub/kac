@@ -1,8 +1,8 @@
 import api from "./index";
+import { getData } from "./earlyData";
 
 export async function getContent(id: string) {
-  const res = api.get(`/contents/${id}`);
-  return res.then((response) => response.data);
+  return getData<{ content?: string } | null>(`/contents/${id}`);
 }
 
 export async function createContent(contentData: {

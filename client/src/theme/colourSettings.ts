@@ -573,6 +573,12 @@ export const COLOUR_GROUPS: ColourGroup[] = [
     name: "About page",
     settings: [
       setting(
+        "about-line",
+        "Line beside the About text",
+        "#fecb3f",
+        rule(".about-hero__text", { "border-left-color": "$" })
+      ),
+      setting(
         "exec-card",
         "Team card",
         "#f2f2f2",

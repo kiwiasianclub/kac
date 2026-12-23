@@ -18,6 +18,8 @@ export async function getCashSignupStatus() {
 
 export type CashSignupPreview = {
   status: "pending" | "confirmed";
+  kind: "signup" | "renewal";
+  year?: number;
   name: string;
   email: string;
   university?: string;
@@ -39,6 +41,22 @@ export async function previewCashSignup(token: string) {
 export async function confirmCashSignup(token: string) {
   const response = await api.post(
     `/users/signup/cash/${encodeURIComponent(token)}/confirm`
+  );
+  return response.data;
+}
+
+// A member renewing in cash: their answers wait for an admin to confirm.
+export async function createCashRenewal(details: object) {
+  const response = await api.post<{ token: string; amountCents: number }>(
+    "/users/me/renew/cash",
+    { details }
+  );
+  return response.data;
+}
+
+export async function getCashRenewalStatus() {
+  const response = await api.get<{ status: "pending" | "confirmed" | "none" }>(
+    "/users/me/renew/cash/status"
   );
   return response.data;
 }

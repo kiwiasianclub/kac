@@ -93,7 +93,7 @@ const Faq = () => {
     getContent("faqs")
       .then((data) => {
         if (!isMounted) return;
-        const parsedFaqs = parseFaqContent(data.content);
+        const parsedFaqs = parseFaqContent(data?.content ?? "");
         setFaqs(parsedFaqs);
       })
       .catch(() => {

@@ -3,7 +3,9 @@ import { BadgeCheck, ShieldCheck, UsersRound } from "lucide-react";
 import { useAuth } from "../../auth/useAuth";
 import { fetchMembers } from "../../api/usersApi";
 import DataTable from "./DataTable";
+import ExportMenu from "./ExportMenu";
 import MemberDetailsModal from "./MemberDetailsModal";
+import { exportMembers } from "../../util/exportMembers";
 import {
   getCurrentMembershipYear,
   getMemberColumns,
@@ -110,6 +112,13 @@ export default function MembersSection() {
         error={error}
         getRowId={(member) => member._id}
         isLoading={isLoading}
+        renderActions={(rows) => (
+          <ExportMenu
+            count={rows.length}
+            disabled={isLoading || Boolean(error) || rows.length === 0}
+            onExport={(format) => exportMembers(rows, format)}
+          />
+        )}
         searchPlaceholder="Search members"
       />
 

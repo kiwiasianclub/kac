@@ -1,3 +1,4 @@
+import { siteNow } from "../../util/siteClock";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Mail, Pencil, Phone, ShieldCheck } from "lucide-react";
 import { yearOfStudyLabel } from "../../constants/signup";
@@ -26,7 +27,7 @@ export interface Member {
 }
 
 export const getCurrentMembershipYear = () => {
-  const now = new Date();
+  const now = siteNow();
   return now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
 };
 

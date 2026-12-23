@@ -85,7 +85,8 @@ const CashConfirm = () => {
   } else if (confirmed || preview?.status === "confirmed") {
     content = (
       <p className="renew-intro font-alan-sans" role="status">
-        {preview ? `${preview.name}'s` : "This"} membership is confirmed. ✓
+        {preview ? `${preview.name}'s` : "This"}{" "}
+        {preview?.kind === "renewal" ? "renewal" : "membership"} is confirmed. ✓
       </p>
     );
   } else if (preview) {
@@ -126,7 +127,9 @@ const CashConfirm = () => {
 
   return (
     <div className="narrow-content renew-page">
-      <h1 className="renew-title">Cash sign-up</h1>
+      <h1 className="renew-title">
+        {preview?.kind === "renewal" ? "Cash renewal" : "Cash sign-up"}
+      </h1>
       {content}
       {error ? (
         <p className="font-alan-sans text-red-600 font-bold" role="alert">

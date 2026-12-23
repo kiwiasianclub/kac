@@ -1,6 +1,7 @@
 import type { AdminSection } from "../../pages/Admin.tsx";
 import {
   CalendarDays,
+  Clock,
   ChartPie,
   DollarSign,
   Gift,
@@ -33,6 +34,7 @@ export default function AdminSidebar({
     { icon: ImageIcon, label: "Images", value: "images" },
     { icon: Palette, label: "Colours", value: "colours" },
     { icon: Type, label: "Fonts", value: "fonts" },
+    { icon: Clock, label: "Test Clock", value: "clock" },
   ];
 
   return (

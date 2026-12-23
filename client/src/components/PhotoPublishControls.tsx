@@ -1,3 +1,4 @@
+import { siteNow, siteNowMs } from "../util/siteClock";
 import { useState } from "react";
 import { CalendarClock, EyeOff, Send } from "lucide-react";
 import {
@@ -63,7 +64,7 @@ export default function PhotoPublishControls({
       toLocalInput(
         scheduled && event.photosPublishAt
           ? new Date(event.photosPublishAt)
-          : new Date(Date.now() + 60 * 60 * 1000)
+          : new Date(siteNowMs() + 60 * 60 * 1000)
       )
     );
     setScheduling(true);
@@ -75,7 +76,7 @@ export default function PhotoPublishControls({
       setError("Pick a date and time.");
       return;
     }
-    if (at.getTime() <= Date.now()) {
+    if (at.getTime() <= siteNowMs()) {
       setError("Pick a time in the future, or press Publish to publish now.");
       return;
     }
@@ -152,7 +153,7 @@ export default function PhotoPublishControls({
               type="datetime-local"
               aria-label="Publish date and time"
               value={pickedTime}
-              min={toLocalInput(new Date())}
+              min={toLocalInput(siteNow())}
               onChange={(e) => setPickedTime(e.target.value)}
               className="mt-5 w-full border-2 border-t-0 border-r-0 border-l-0 border-b-yellow-dark py-2 outline-none"
             />

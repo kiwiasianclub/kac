@@ -1,7 +1,9 @@
+import { siteNow, siteNowMs } from "../util/siteClock";
 import FitText from "../components/FitText";
 import { useEffect, useState, useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { loadStripe } from "@stripe/stripe-js";
+import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import {
   CardCvcElement,
   CardExpiryElement,
@@ -33,6 +35,7 @@ import api from "../api";
 import "../style/common.css";
 
 import { ImageBlock } from "../components/image_block/ImageBlock";
+import WalletButton from "../components/join/WalletButton";
 
 const stripePromise = loadStripe(
   import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ?? ""
@@ -69,6 +72,8 @@ const EventSignupForm = ({
     cvc: false,
   });
   const completedPaymentId = useRef<string | null>(null);
+  // Paid through Apple Pay / Google Pay, saving the registration still to do.
+  const [walletPaid, setWalletPaid] = useState(false);
   const [groupBuddy, setGroupBuddy] = useState("");
   const [dietaryRequirements, setDietaryRequirements] = useState("");
   const [customAnswers, setCustomAnswers] = useState<Record<string, string>>(
@@ -109,7 +114,7 @@ const EventSignupForm = ({
   const [lookupRetry, setLookupRetry] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submissionInFlight = useRef(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => siteNowMs());
 
   useEffect(() => {
     if (!hasAccount || !accountId) return;
@@ -172,7 +177,7 @@ const EventSignupForm = ({
   }, [id, hasAccount, accountId, lookupRetry, registrationRequired]);
 
   useEffect(() => {
-    const clock = window.setInterval(() => setNow(Date.now()), 30_000);
+    const clock = window.setInterval(() => setNow(siteNowMs()), 30_000);
     return () => window.clearInterval(clock);
   }, []);
 
@@ -192,7 +197,7 @@ const EventSignupForm = ({
   const requiresPayment = (sourceEvent.price ?? 0) > 0;
   const eventDate = new Date(sourceEvent.datetime);
   const eventYear = Number.isNaN(eventDate.getTime())
-    ? new Date().getFullYear()
+    ? siteNow().getFullYear()
     : eventDate.getFullYear();
   const currentMemberRecord =
     hasAccount && accountId && memberRecord?.accountId === accountId
@@ -206,7 +211,7 @@ const EventSignupForm = ({
   const hasValidMembership =
     latestMembershipYear !== null && latestMembershipYear >= eventYear;
 
-  const validateDetails = () => {
+  const validateDetails = (skipCard = false) => {
     if (askStudentId && studentIdInput.trim()) {
       if (!/^[0-9]{7,9}$/.test(studentIdInput.trim())) {
         setSubmitError("Your student ID is 7 to 9 digits.");
@@ -231,7 +236,7 @@ const EventSignupForm = ({
       setSubmitError("Please answer all required questions.");
       return false;
     }
-    if (requiresPayment && !completedPaymentId.current) {
+    if (requiresPayment && !skipCard && !completedPaymentId.current) {
       if (!stripe || !elements) {
         setSubmitError("Payment processor is not ready yet. Please try again.");
         return false;
@@ -293,6 +298,128 @@ const EventSignupForm = ({
         Sign-ups Open!!
       </h2>
     );
+
+  const saveRegistration = async () => {
+    if (!id || !accountId) return;
+    const saved = await createTicket(
+      id,
+      completedPaymentId.current ?? "N/A",
+      groupBuddyEnabled ? groupBuddy.trim() || "N/A" : "N/A",
+      dietaryRequirementsEnabled ? dietaryRequirements.trim() : "N/A",
+      customQuestions.map((question) => ({
+        questionId: question.id,
+        answer: customAnswers[question.id]?.trim() ?? "",
+      }))
+    );
+
+    setRegistration({
+      eventId: id,
+      accountId,
+      attempt: lookupRetry,
+      ticket: saved,
+      error: null,
+    });
+    setCurrentStep(4);
+    if (askStudentId || askUpi) void reload();
+  };
+
+  const reportFailure = (error: unknown) => {
+    const reason =
+      typeof error === "string"
+        ? error
+        : error instanceof Error
+          ? error.message
+          : "Could not save registration.";
+    const message = completedPaymentId.current
+      ? `Your payment was completed. ${reason} Retry to save your registration without paying again.`
+      : reason;
+    setSubmitError(message);
+    toast.error(message);
+  };
+
+  const canSignUp =
+    !!accountId &&
+    ticketLoaded &&
+    !ticketLoadError &&
+    !userSignedUp &&
+    hasValidMembership &&
+    event.signUpStatus === "Open";
+
+  // The Apple Pay / Google Pay button was pressed on the details step.
+  const openWallet = () => {
+    if (!canSignUp || isSubmitting || submissionInFlight.current) return false;
+    if (!formRef.current?.reportValidity()) return false;
+    return validateDetails(true);
+  };
+
+  const payWithWallet = async (
+    walletStripe: Stripe,
+    walletElements: StripeElements
+  ) => {
+    if (!id || !canSignUp || submissionInFlight.current) return false;
+    submissionInFlight.current = true;
+    setSubmitError(null);
+    setIsSubmitting(true);
+
+    try {
+      const { error: formError } = await walletElements.submit();
+      if (formError) {
+        throw new Error(
+          formError.message ?? "Payment failed. Please try again."
+        );
+      }
+
+      // Update their membership details first, so a clash is found before
+      // any payment is taken.
+      const idsToSave = {
+        studentId: askStudentId ? studentIdInput.trim() : "",
+        upi: askUpi ? upiInput.trim() : "",
+      };
+      if (idsToSave.studentId || idsToSave.upi) {
+        await addMissingIds(idsToSave);
+      }
+
+      if (!completedPaymentId.current) {
+        const { data } = await api.post<{
+          clientSecret: string;
+          paymentIntentId: string;
+          status: string;
+        }>("/payments/create-payment-intent", {
+          type: "event_ticket",
+          eventId: id,
+        });
+
+        if (data.status === "succeeded") {
+          completedPaymentId.current = data.paymentIntentId;
+        } else {
+          const { error, paymentIntent } = await walletStripe.confirmPayment({
+            elements: walletElements,
+            clientSecret: data.clientSecret,
+            confirmParams: { return_url: window.location.href },
+            redirect: "if_required",
+          });
+          if (error) {
+            throw new Error(
+              error.message ?? "Payment failed. Please try again."
+            );
+          }
+          if (!paymentIntent || paymentIntent.status !== "succeeded") {
+            throw new Error("Payment has not been completed yet.");
+          }
+          completedPaymentId.current = paymentIntent.id;
+        }
+      }
+      setWalletPaid(true);
+      await saveRegistration();
+    } catch (error) {
+      reportFailure(error);
+    } finally {
+      submissionInFlight.current = false;
+      setIsSubmitting(false);
+    }
+    // True once the money has been taken, so the wallet sheet shows success.
+    return completedPaymentId.current !== null;
+  };
 
   const handleSubmit = async (e: MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -365,38 +492,9 @@ const EventSignupForm = ({
         }
       }
 
-      const saved = await createTicket(
-        id,
-        completedPaymentId.current ?? "N/A",
-        groupBuddyEnabled ? groupBuddy.trim() || "N/A" : "N/A",
-        dietaryRequirementsEnabled ? dietaryRequirements.trim() : "N/A",
-        customQuestions.map((question) => ({
-          questionId: question.id,
-          answer: customAnswers[question.id]?.trim() ?? "",
-        }))
-      );
-
-      setRegistration({
-        eventId: id,
-        accountId,
-        attempt: lookupRetry,
-        ticket: saved,
-        error: null,
-      });
-      setCurrentStep(4);
-      if (askStudentId || askUpi) void reload();
+      await saveRegistration();
     } catch (error) {
-      const reason =
-        typeof error === "string"
-          ? error
-          : error instanceof Error
-            ? error.message
-            : "Could not save registration.";
-      const message = completedPaymentId.current
-        ? `Your payment was completed. ${reason} Retry to save your registration without paying again.`
-        : reason;
-      setSubmitError(message);
-      toast.error(message);
+      reportFailure(error);
     } finally {
       submissionInFlight.current = false;
       setIsSubmitting(false);
@@ -737,6 +835,14 @@ const EventSignupForm = ({
                         </div>
                       </div>
                       <div className="w-full lg:w-[80%]">
+                        {currentStep === 2 && !walletPaid && event.price ? (
+                          <WalletButton
+                            amountCents={Math.round(event.price * 100)}
+                            onOpen={openWallet}
+                            onPay={payWithWallet}
+                            stripePromise={stripePromise}
+                          />
+                        ) : null}
                         {/* Almost but not quite same as Collapsible component, diff style */}
                         <button
                           onClick={() => setCardIsOpen(!cardIsOpen)}
@@ -1002,7 +1108,7 @@ const EventSignupForm = ({
                         <div className="flex flex-row gap-4 justify-center items-center">
                           <LockKeyhole className="size-8" />
                           <h2 className="uppercase text-2xl text-center">
-                            Current membership required to sign up
+                            Renew membership to sign up
                           </h2>
                         </div>
                         <p className="text-sm text-gray-600 max-w-md">
@@ -1015,7 +1121,7 @@ const EventSignupForm = ({
                           to="/renew"
                           className="shadow-reveal-button cursor-pointer w-fit! h-10 mt-2! rounded-3xl text-blue-medium pointer-fine:hover:text-yellow-light active:text-yellow-light bg-yellow-dark! duration-200 shadow-[2px_4px] shadow-yellow-medium px-6 py-2 font-bold"
                         >
-                          Renew / Get Membership
+                          Renew Membership
                         </Link>
                       </div>
                     )}

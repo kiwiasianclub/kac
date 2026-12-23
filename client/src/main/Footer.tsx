@@ -1,3 +1,4 @@
+import { getMembershipYear } from "../util/membership";
 import { FaFacebookF, FaInstagram, FaTiktok } from "react-icons/fa6";
 import { SiLinktree } from "react-icons/si";
 import { ImageBlock } from "../components/image_block/ImageBlock";
@@ -99,11 +100,7 @@ const Footer = () => {
             <ImageBlock pageKey="logo" alt="KAC Logo" editable={false} />
             <span>KAC</span>
           </div>
-          <p>
-            ©{" "}
-            {new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0)}{" "}
-            Kiwi Asian Club
-          </p>
+          <p>© {getMembershipYear()} Kiwi Asian Club</p>
           <a className="footer-privacy-link" href="/privacy">
             Privacy Policy
           </a>

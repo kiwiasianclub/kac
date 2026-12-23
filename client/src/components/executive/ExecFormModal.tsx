@@ -1,5 +1,7 @@
 import { useState, type MouseEvent } from "react";
 import PhotoPositionControls from "./PhotoPositionControls";
+import EditChoices from "../EditChoices";
+import { useRemovedOptions } from "../../util/removedOptions";
 
 export interface ExecFormValues {
   displayName: string;
@@ -53,6 +55,8 @@ const groupLabel = (id: string) =>
 interface ExecFormModalProps {
   // Groups added by admins that are already in use, so they can be reused.
   customGroups?: string[];
+  // Executives in each group, by group id.
+  groupCounts?: Record<string, number>;
   isOpen: boolean;
   title: string;
   submitLabel: string;
@@ -96,6 +100,7 @@ const renderTextField = (
 
 export default function ExecFormModal({
   customGroups = [],
+  groupCounts = {},
   isOpen,
   title,
   submitLabel,
@@ -110,6 +115,7 @@ export default function ExecFormModal({
 }: Readonly<ExecFormModalProps>) {
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [wasOpen, setWasOpen] = useState(isOpen);
+  const { removed, remove, restore } = useRemovedOptions();
 
   // Start from the plain dropdown each time the form is opened.
   if (wasOpen !== isOpen) {
@@ -127,6 +133,10 @@ export default function ExecFormModal({
   ]);
   const extraCurrent =
     current && !creatingGroup && !knownIds.has(current) ? [current] : [];
+  // Standard groups taken off the list stay while this executive is in one.
+  const shownBuiltIn = BUILT_IN_GROUPS.filter(
+    (group) => !removed.roleGroups.includes(group.id) || group.id === current
+  );
 
   const handleOverlayClick = (e: MouseEvent<HTMLDivElement>): void => {
     if (e.target === e.currentTarget) {
@@ -193,7 +203,7 @@ export default function ExecFormModal({
                   <option value="" className="text-gray-500">
                     -- Please choose a group --
                   </option>
-                  {BUILT_IN_GROUPS.map((group) => (
+                  {shownBuiltIn.map((group) => (
                     <option key={group.id} value={group.id}>
                       {group.label}
                     </option>
@@ -205,6 +215,20 @@ export default function ExecFormModal({
                   ))}
                   <option value={NEW_GROUP}>+ Add a new group…</option>
                 </select>
+                <EditChoices
+                  choices={BUILT_IN_GROUPS.filter(
+                    (group) => !removed.roleGroups.includes(group.id)
+                  ).map((group) => ({
+                    id: group.id,
+                    label: group.label,
+                    inUse: groupCounts[group.id] ?? 0,
+                  }))}
+                  removed={BUILT_IN_GROUPS.filter((group) =>
+                    removed.roleGroups.includes(group.id)
+                  )}
+                  onRemove={(id) => remove("roleGroups", id)}
+                  onRestore={(id) => restore("roleGroups", id)}
+                />
                 {creatingGroup && (
                   <>
                     <input

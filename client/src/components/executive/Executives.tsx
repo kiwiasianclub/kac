@@ -11,7 +11,7 @@ import ExecCard from "./ExecCard";
 import SortableList from "../SortableList";
 import { useAuth } from "../../auth/useAuth";
 import { reorderExecs } from "../../api/execsApi";
-import api from "../../api";
+import { getData, peekData } from "../../api/earlyData";
 import { ImageBlock } from "../image_block/ImageBlock";
 import execPlaceholder from "../../images/exec-placeholder.png";
 
@@ -46,7 +46,7 @@ interface RoleGroup {
 const ROLE_GROUPS: RoleGroup[] = [
   {
     id: "president",
-    label: "PRESIDENTS:",
+    label: "PRESIDENT:",
   },
   {
     id: "admin",
@@ -84,17 +84,19 @@ const Executives = () => {
   const isAdmin = role === "admin";
   const [saving, setSaving] = useState(false);
   const [reorderError, setReorderError] = useState("");
-  const [execs, setExecs] = useState<Executive[] | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Show what this browser saw last time straight away; the fresh list
+  // replaces it as soon as it arrives.
+  const [execs, setExecs] = useState<Executive[] | null>(
+    () => peekData<Executive[]>("/executives") ?? null
+  );
+  const [loading, setLoading] = useState(() => execs === null);
   const [selectedExec, setSelectedExec] = useState<Executive | null>(null);
   const [editingExec, setEditingExec] = useState<Executive | null>(null);
   const [imageVersion, setImageVersion] = useState(0);
 
   const loadExecs = async () => {
     try {
-      setLoading(true);
-      const res = await api.get("/executives");
-      setExecs(res.data);
+      setExecs(await getData<Executive[]>("/executives"));
     } catch (error) {
       console.error("Error fetching executives data:", error);
     } finally {
@@ -140,6 +142,15 @@ const Executives = () => {
 
     return [...predefined, ...customGroups];
   }, [execs]);
+
+  // How many executives are in each group, so the form knows which are in use.
+  const groupCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        groupedExecs.map(([group, members]) => [group.id, members.length])
+      ),
+    [groupedExecs]
+  );
 
   // Groups beyond the standard ones, so the form can offer them again.
   const customGroupIds = useMemo(
@@ -314,6 +325,7 @@ const Executives = () => {
         <EditExecModal
           exec={editingExec}
           customGroups={customGroupIds}
+          groupCounts={groupCounts}
           onClose={() => setEditingExec(null)}
           onEdited={() => {
             void loadExecs();
@@ -322,7 +334,11 @@ const Executives = () => {
         />
       )}
 
-      <NewExecModal onCreated={loadExecs} customGroups={customGroupIds} />
+      <NewExecModal
+        onCreated={loadExecs}
+        customGroups={customGroupIds}
+        groupCounts={groupCounts}
+      />
     </div>
   );
 };

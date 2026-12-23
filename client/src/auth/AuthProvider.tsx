@@ -12,6 +12,8 @@ export interface GoogleUser {
   hasAccount: boolean;
   // On the admin's free list and signed in with a verified Google email.
   freeMembership?: boolean;
+  // Paid up for the current membership year (admins are members regardless).
+  membershipCurrent?: boolean;
   // University of Auckland members who skipped these at sign-up.
   missingDetails?: { studentId: boolean; upi: boolean };
   role: Role;

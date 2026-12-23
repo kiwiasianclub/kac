@@ -34,6 +34,9 @@ type DataTableProps<TData extends object> = {
   initialPageSize?: number;
   toolbar?: ReactNode;
   showUnresolvedButton?: ReactNode;
+  // Extra controls in the options row. They get every row that matches the
+  // search, in the current sort order (not just the visible page).
+  renderActions?: (rows: TData[]) => ReactNode;
 };
 
 const pageSizeOptions = [3, 10, 20, 50];
@@ -51,6 +54,7 @@ export default function DataTable<TData extends object>({
   searchPlaceholder,
   toolbar,
   showUnresolvedButton,
+  renderActions,
 }: DataTableProps<TData>) {
   const [globalFilter, setGlobalFilter] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -149,6 +153,9 @@ export default function DataTable<TData extends object>({
 
         <div className="admin-table-options">
           {showUnresolvedButton}
+          {renderActions?.(
+            table.getSortedRowModel().rows.map((row) => row.original)
+          )}
           <span className="admin-record-count">
             {error
               ? "Records unavailable"

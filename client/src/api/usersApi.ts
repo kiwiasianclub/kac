@@ -16,9 +16,24 @@ export async function addMissingIds(ids: { studentId?: string; upi?: string }) {
   return response.data;
 }
 
+// The answers on the renew page, as the sign-up form sends them.
+export type RenewalDetails = Record<string, unknown>;
+
+// Asks the server whether the answers will be accepted, before any payment.
+export async function checkRenewalDetails(details: RenewalDetails) {
+  const response = await api.post("/users/me/renew/check", { details });
+  return response.data;
+}
+
 // Leave the payment out for a member on the free list.
-export async function renewCurrentMembership(paymentIntentId?: string) {
-  const response = await api.post("/users/me/renew", { paymentIntentId });
+export async function renewCurrentMembership(
+  paymentIntentId?: string,
+  details?: RenewalDetails
+) {
+  const response = await api.post("/users/me/renew", {
+    paymentIntentId,
+    details,
+  });
   return response.data;
 }
 

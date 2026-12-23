@@ -15,11 +15,13 @@ import { postImage } from "../../api/imageApi";
 interface ModalProps {
   onCreated?: () => void;
   customGroups?: string[];
+  groupCounts?: Record<string, number>;
 }
 
 export default function Modal({
   onCreated,
   customGroups,
+  groupCounts,
 }: Readonly<ModalProps>) {
   const { role } = useAuth();
   const [isOpen, setIsOpen] = useState<boolean>(false);
@@ -93,6 +95,7 @@ export default function Modal({
 
           <ExecFormModal
             customGroups={customGroups}
+            groupCounts={groupCounts}
             isOpen={isOpen}
             title="New Executive"
             submitLabel="Create"

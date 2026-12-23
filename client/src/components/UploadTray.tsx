@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Check, ChevronDown, ChevronUp, RotateCw, X } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import {
+  cancelAllUploads,
+  cancelUpload,
   clearFinishedUploads,
   dismissUpload,
   resumeSavedUploads,
@@ -66,6 +68,22 @@ export default function UploadTray() {
             Retry failed
           </button>
         )}
+        {busy > 0 && (
+          <button
+            type="button"
+            className="upload-tray__text-btn"
+            onClick={() => {
+              if (
+                busy === 1 ||
+                window.confirm(`Cancel the ${busy} photos still uploading?`)
+              ) {
+                cancelAllUploads();
+              }
+            }}
+          >
+            Cancel all
+          </button>
+        )}
         {busy === 0 && (
           <button
             type="button"
@@ -119,6 +137,18 @@ export default function UploadTray() {
                     onClick={() => retryUpload(item.id)}
                   >
                     <RotateCw size={14} />
+                  </button>
+                )}
+                {(item.status === "waiting" ||
+                  item.status === "preparing" ||
+                  (item.status === "uploading" && item.progress < 100)) && (
+                  <button
+                    type="button"
+                    className="upload-tray__icon-btn"
+                    aria-label={`Cancel ${item.name}`}
+                    onClick={() => cancelUpload(item.id)}
+                  >
+                    <X size={14} />
                   </button>
                 )}
                 {item.status === "error" && (

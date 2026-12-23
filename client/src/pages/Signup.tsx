@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { loadStripe } from "@stripe/stripe-js";
-import type { StripeElementChangeEvent } from "@stripe/stripe-js";
+import type {
+  Stripe,
+  StripeElementChangeEvent,
+  StripeElements,
+} from "@stripe/stripe-js";
 import {
   Elements,
   CardNumberElement,
@@ -10,11 +14,9 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
-import { ArrowLeft } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useAuth } from "../auth/useAuth";
 import api from "../api/index";
-import { getImageByTag, peekImageByTag } from "../api/imageApi";
 import { getCurrentDigitalCardLink } from "../api/digitalCardApi";
 import { getMembershipPrice } from "../api/membershipPriceApi";
 import { createCashSignup, getCashSignupStatus } from "../api/cashSignupApi";
@@ -33,14 +35,14 @@ import FormDropdown, {
   type DropdownOption,
 } from "../components/join/FormDropdown";
 import FormField from "../components/join/FormField";
-import { ImageBlock } from "../components/image_block/ImageBlock";
-import kacoSilhouette from "../images/kaco-silhouette.png";
 import {
   FACULTY_OPTIONS,
   GENDER_OPTIONS,
   UNIVERSITY_OPTIONS,
   YEAR_OPTIONS,
 } from "../components/join/options";
+import WalletButton from "../components/join/WalletButton";
+import { PageShell } from "../components/join/PageShell";
 import "../style/common.css";
 import "../style/join.css";
 
@@ -133,65 +135,6 @@ const errorMessage = (error: unknown) => {
 // A saved payment the server will never accept, so stop reusing it.
 const DEAD_PAYMENT =
   /already been used|already exists for this Google|does not belong/;
-
-// The picture behind the page. It has its own spot in the admin Images tab and
-// uses the mascot background until one is added.
-const JoinBackground = () => {
-  const [tag, setTag] = useState(() => {
-    const known = peekImageByTag<{ signedUrl?: string | null }>("join-bg");
-    return known === null || known.signedUrl ? "join-bg" : "mascot-bg";
-  });
-
-  useEffect(() => {
-    let active = true;
-    getImageByTag("join-bg")
-      .then((data) => {
-        if (active) setTag(data?.signedUrl ? "join-bg" : "mascot-bg");
-      })
-      .catch(() => {
-        if (active) setTag("mascot-bg");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return (
-    <div className="join-background" aria-hidden="true">
-      <ImageBlock
-        key={tag}
-        pageKey={tag}
-        fallbackSrc={kacoSilhouette}
-        alt=""
-        style={{ width: "100vw", height: "auto" }}
-        editable={false}
-      />
-    </div>
-  );
-};
-
-const PageShell = ({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  children: React.ReactNode;
-}) => (
-  <div className="join-page">
-    <JoinBackground />
-    <header className="join-banner">
-      <Link className="join-home" to="/">
-        <ArrowLeft aria-hidden="true" size={18} />
-        Home
-      </Link>
-      <h1 className="join-title">{title}</h1>
-      <p className="join-subtitle">{subtitle}</p>
-    </header>
-    <div className="join-card">{children}</div>
-  </div>
-);
 
 const SignUpForm = () => {
   const { user, hasAccount, loading, refresh } = useAuth();
@@ -472,6 +415,69 @@ const SignUpForm = () => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // Apple Pay / Google Pay: the wallet button sits above the card boxes.
+  const openWallet = () => {
+    if (submitting) return false;
+    setSubmitError(null);
+    const found = findErrors();
+    delete found.card;
+    return !showProblems(found);
+  };
+
+  const payWithWallet = async (
+    walletStripe: Stripe,
+    walletElements: StripeElements
+  ) => {
+    setSubmitting(true);
+    setSubmitError(null);
+    let charged = false;
+
+    try {
+      const { error: sheetError } = await walletElements.submit();
+      if (sheetError) {
+        throw new Error(sheetError.message ?? "Payment failed. Try again.");
+      }
+
+      // Catch anything the server would reject BEFORE taking money.
+      await api.post("/users/signup/check", details());
+      const { data } = await api.post("/payments/create-payment-intent", {
+        type: "membership",
+      });
+      const { error, paymentIntent } = await walletStripe.confirmPayment({
+        elements: walletElements,
+        clientSecret: data.clientSecret,
+        confirmParams: { return_url: window.location.href },
+        redirect: "if_required",
+      });
+
+      if (error) {
+        throw new Error(error.message ?? "Payment failed. Please try again.");
+      }
+      if (paymentIntent?.status !== "succeeded") {
+        throw new Error("Payment has not been completed yet.");
+      }
+
+      charged = true;
+      rememberPayment(paymentIntent.id);
+      await api.post("/users/signup", {
+        ...details(),
+        paymentIntentId: paymentIntent.id,
+      });
+
+      rememberPayment(null);
+      setDone(true);
+      void refresh();
+    } catch (error) {
+      const message = errorMessage(error);
+      if (DEAD_PAYMENT.test(message)) rememberPayment(null);
+      setSubmitError(message);
+    } finally {
+      setSubmitting(false);
+    }
+
+    return charged;
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -878,6 +884,14 @@ const SignUpForm = () => {
               Your payment has gone through. Fix anything below and press the
               button again. You will not be charged twice.
             </p>
+          ) : null}
+          {!skipPayment && !paidIntentId && priceCents !== null ? (
+            <WalletButton
+              amountCents={priceCents}
+              onOpen={openWallet}
+              onPay={payWithWallet}
+              stripePromise={stripePromise}
+            />
           ) : null}
           <div
             className={`join-card-box${errors.card ? " has-error" : ""}`}

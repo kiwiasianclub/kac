@@ -1,64 +1,117 @@
-/* The "About us" block at the top of the About page. It lines up with the
-   executive sections below it. */
+/* The "About us" hero at the top of the About page: a full-width photo under
+   a navy wash, the wording on the left and the mascot on the right. */
 .about-us {
   width: 100%;
-  max-width: 1048px;
-  margin: 0 auto;
-  padding: 0 0 1rem;
-  color: var(--color-blue-medium);
+  color: var(--color-yellow-light);
 }
 
-.about-us__row {
-  display: flex;
-  align-items: center;
-  gap: 48px;
+.about-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--color-blue-medium);
+  padding: calc(var(--header-h, 96px) + 4.5rem) 2rem 8rem;
 }
 
-.about-us__photo {
-  flex: 0 0 46%;
-  min-width: 0;
+/* The photo fills the hero and eases in. The wash keeps the writing readable. */
+.about-hero__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
 }
 
-/* A landscape 16:9 frame. The photo fills it, cropped from the middle unless
-   a position was set for it. */
-.about-us__photo .image-block {
+.about-hero__bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(11, 45, 74, 0.94) 0%,
+      rgba(11, 45, 74, 0.82) 42%,
+      rgba(11, 45, 74, 0.38) 100%
+    ),
+    linear-gradient(0deg, rgba(11, 45, 74, 0.55) 0%, rgba(11, 45, 74, 0) 40%);
+}
+
+.about-hero__bg .image-block {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  height: auto;
-  border-radius: 1.6rem;
-  background: var(--color-yellow-dark);
-  box-shadow: 12px 12px 0 var(--color-yellow-medium);
-  overflow: hidden;
+  height: 100%;
+  margin: 0;
 }
 
-.about-us__photo .image-block img {
+/* The pencil sits below the top bar, which is stuck over the top of the photo. */
+.about-hero__bg .image-block__edit-btn {
+  top: calc(var(--header-h, 96px) + 12px);
+}
+
+.about-hero__bg .image-block img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: var(--photo-x, 50%) var(--photo-y, 50%);
+  object-position: var(--photo-x, 50%) var(--photo-y, 40%);
   transform: scale(var(--photo-zoom, 1));
-  transform-origin: var(--photo-x, 50%) var(--photo-y, 50%);
+  transform-origin: var(--photo-x, 50%) var(--photo-y, 40%);
 }
 
-.about-us__text {
+.about-hero__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3rem;
+  /* The edit button on the photo stays clickable. */
+  pointer-events: none;
+}
+
+.about-hero__copy,
+.about-hero__mascot {
+  pointer-events: auto;
+}
+
+.about-hero__copy {
   flex: 1 1 0;
   min-width: 0;
+  max-width: 640px;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  align-items: flex-start;
+  gap: 1.25rem;
+  animation: about-rise 0.7s ease both;
+}
+
+.about-hero__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: clamp(3.4rem, 8vw, 6.5rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+}
+
+.about-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-left: 1.25rem;
+  border-left: 5px solid #fecb3f;
   font-size: 1.3rem;
   line-height: 1.6;
+  color: #fff;
 }
 
-.about-us__text p {
+.about-hero__text p {
   margin: 0;
   white-space: pre-line;
-}
-
-/* Hidden until the saved wording has loaded. */
-.about-us__text p {
+  /* Hidden until the saved wording has loaded. */
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -67,31 +120,93 @@
   opacity: 1;
 }
 
-@media (max-width: 1100px) {
-  .about-us {
-    padding-left: 32px;
-    padding-right: 32px;
-    box-sizing: border-box;
+/* The mascot floats gently. */
+.about-hero__mascot {
+  flex: 0 0 auto;
+  position: relative;
+  width: clamp(260px, 32vw, 420px);
+  animation: about-rise 0.7s 0.15s ease both;
+}
+
+.about-hero__mascot .image-block {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  overflow: visible;
+  filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.35));
+  animation: about-float 5s ease-in-out infinite;
+}
+
+.about-hero__wave {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  z-index: 1;
+  width: 100%;
+  height: 70px;
+  fill: var(--color-yellow-light);
+  pointer-events: none;
+}
+
+@keyframes about-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-@media (max-width: 800px) {
-  .about-us {
-    padding-bottom: 1.5rem;
+@keyframes about-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(1deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-hero__copy,
+  .about-hero__mascot,
+  .about-hero__mascot .image-block {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .about-hero {
+    padding: calc(var(--header-h, 72px) + 2rem) 1.25rem 5.5rem;
   }
 
-  .about-us__row {
+  .about-hero__inner {
     flex-direction: column;
-    align-items: stretch;
-    gap: 32px;
+    align-items: flex-start;
+    gap: 2rem;
   }
 
-  .about-us__photo {
-    flex: none;
-    width: calc(100% - 12px);
+  .about-hero__bg::after {
+    background: linear-gradient(
+      180deg,
+      rgba(11, 45, 74, 0.9) 0%,
+      rgba(11, 45, 74, 0.8) 100%
+    );
   }
 
-  .about-us__text {
+  .about-hero__text {
     font-size: 1.1rem;
+  }
+
+  .about-hero__mascot {
+    align-self: center;
+    width: min(260px, 70vw);
+  }
+
+  .about-hero__wave {
+    height: 40px;
   }
 }

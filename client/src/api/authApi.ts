@@ -24,3 +24,13 @@ export function loginWithPassword(email: string, password: string) {
     })
     .then((res) => res.data);
 }
+
+// Emails a link to choose a new password. The answer is the same whether or
+// not the address has an account.
+export function requestPasswordReset(email: string) {
+  return api.post<{ ok: boolean }>("/auth/forgot", { email });
+}
+
+export function resetPasswordWithToken(token: string, password: string) {
+  return api.post<{ ok: boolean }>("/auth/reset", { token, password });
+}

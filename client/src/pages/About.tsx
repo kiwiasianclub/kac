@@ -13,8 +13,7 @@ const About = () => {
   return (
     <div className="about-page mb-40">
       <title>Kiwi Asian Club</title>
-      {/** About us: same heading style as the team title, editable text and photo */}
-      <PageTitle title="ABOUT US" />
+      {/** About us: photo hero with editable text and mascot */}
       <AboutUs />
 
       {/** Title **/}

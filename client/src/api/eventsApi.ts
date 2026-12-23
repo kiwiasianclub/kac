@@ -1,4 +1,5 @@
 import api from "./index";
+import { getData } from "./earlyData";
 
 export interface EventQuestion {
   id: string;
@@ -50,8 +51,7 @@ export type EventUpdate = Omit<
 };
 
 export function getAllEvents(): Promise<EventsByTime> {
-  const res = api.get("/events");
-  return res.then((response) => response.data);
+  return getData<EventsByTime>("/events");
 }
 
 export const getEventById = async (

@@ -1,3 +1,4 @@
+import { siteNow } from "../../util/siteClock";
 import type { ProfileSection } from "../../pages/Profile.tsx";
 import { CalendarDays, ChevronRight, Images } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -568,7 +569,7 @@ export default function ProfileDashboard({
 
       {activeSection === "attended" &&
         (() => {
-          const now = new Date();
+          const now = siteNow();
           const validTickets = tickets.filter(
             (t) => t.eventID && typeof t.eventID === "object"
           );

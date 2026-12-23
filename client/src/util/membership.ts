@@ -1,3 +1,4 @@
+import { siteNow } from "./siteClock";
 /**
  * Mirrors `getMembershipYear` in server/src/util/date.ts — December counts
  * towards the following year, so someone joining in December gets next year's
@@ -7,7 +8,7 @@
  * current; this just labels the UI.
  */
 export const getMembershipYear = (): number => {
-  const now = new Date();
+  const now = siteNow();
   return now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
 };
 

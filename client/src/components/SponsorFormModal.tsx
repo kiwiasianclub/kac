@@ -4,11 +4,15 @@ import type { PositionValues } from "../util/photoPosition";
 import type { SponsorFormValues } from "../util/sponsorForm";
 export type { SponsorFormValues };
 import type { Sponsor } from "../util/sponsors";
+import EditChoices from "./EditChoices";
+import { areaKey, useRemovedOptions } from "../util/removedOptions";
 import {
   areaHeading,
   areasFor,
   SPONSOR_KINDS,
+  SPONSOR_AREAS,
   SPONSOR_LOCATIONS,
+  sponsorPlace,
 } from "../util/sponsorGroups";
 
 export const emptySponsorFormValues: SponsorFormValues = {
@@ -79,8 +83,25 @@ function AreaField({
   onChange: (field: keyof SponsorFormValues, value: string) => void;
 }>) {
   const [typing, setTyping] = useState(false);
-  const areas = areasFor(values.category, sponsors);
-  const isNew = typing || (values.area !== "" && !areas.includes(values.area));
+  const { removed, remove, restore } = useRemovedOptions();
+  const everyArea = areasFor(values.category, sponsors);
+  const location = values.category;
+  const isRemoved = (area: string) =>
+    removed.sponsorAreas.includes(areaKey(location, area));
+  // Standard areas can be taken off the list; others vanish when unused.
+  const areas = everyArea.filter(
+    (area) =>
+      !SPONSOR_AREAS[location].includes(area) ||
+      !isRemoved(area) ||
+      area === values.area
+  );
+  const isNew =
+    typing || (values.area !== "" && !everyArea.includes(values.area));
+  const usedBy = (area: string) =>
+    sponsors.filter((sponsor) => {
+      const place = sponsorPlace(sponsor);
+      return place.location === location && place.area === area;
+    }).length;
 
   return (
     <div className="flex flex-col gap-1 w-full">
@@ -104,6 +125,20 @@ function AreaField({
         ))}
         <option value={NEW_AREA}>Add a new area...</option>
       </select>
+      <EditChoices
+        choices={SPONSOR_AREAS[location]
+          .filter((area) => !isRemoved(area))
+          .map((area) => ({
+            id: area,
+            label: area,
+            inUse: usedBy(area),
+          }))}
+        removed={SPONSOR_AREAS[location]
+          .filter(isRemoved)
+          .map((area) => ({ id: area, label: area }))}
+        onRemove={(area) => remove("sponsorAreas", areaKey(location, area))}
+        onRestore={(area) => restore("sponsorAreas", areaKey(location, area))}
+      />
       {isNew && (
         <input
           type="text"
@@ -140,6 +175,8 @@ export default function SponsorFormModal({
   sponsors,
   error,
 }: Readonly<SponsorFormModalProps>) {
+  const { removed, remove, restore } = useRemovedOptions();
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -238,12 +275,33 @@ export default function SponsorFormModal({
                 }}
                 className={inputClassName}
               >
-                {SPONSOR_LOCATIONS.map(({ value, label }) => (
+                {SPONSOR_LOCATIONS.filter(
+                  ({ value }) =>
+                    !removed.sponsorLocations.includes(value) ||
+                    value === values.category
+                ).map(({ value, label }) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
               </select>
+              <EditChoices
+                minimum={1}
+                choices={SPONSOR_LOCATIONS.filter(
+                  ({ value }) => !removed.sponsorLocations.includes(value)
+                ).map(({ value, label }) => ({
+                  id: value,
+                  label,
+                  inUse: sponsors.filter(
+                    (sponsor) => sponsorPlace(sponsor).location === value
+                  ).length,
+                }))}
+                removed={SPONSOR_LOCATIONS.filter(({ value }) =>
+                  removed.sponsorLocations.includes(value)
+                ).map(({ value, label }) => ({ id: value, label }))}
+                onRemove={(id) => remove("sponsorLocations", id)}
+                onRestore={(id) => restore("sponsorLocations", id)}
+              />
             </div>
 
             <AreaField

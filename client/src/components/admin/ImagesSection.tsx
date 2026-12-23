@@ -34,7 +34,7 @@ const SITE_SLOTS: Slot[] = [
   {
     tag: "about-us",
     name: "About us picture",
-    where: "About page, next to the About us text",
+    where: "About page, behind the About us text",
   },
   {
     tag: "mascot-bg",

@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import SponsorCard from "../components/SponsorCard";
 import { getSponsors } from "../api/sponsorsApi";
+import { peekData } from "../api/earlyData";
 import { useAuth } from "../auth/useAuth";
 import EditSponsorModal from "../components/EditSponsorModal";
 import NewSponsorModal from "../components/NewSponsorModal";
-import ImportOldSponsors from "../components/ImportOldSponsors";
 import "../style/sponsors.css";
 import { ImageBlock } from "../components/image_block/ImageBlock";
 import PageTitle from "../components/PageTitle";
@@ -34,8 +34,13 @@ const CHIPS: { value: Chip; label: string }[] = [
 
 const Sponsors = () => {
   const { role } = useAuth();
-  const [sponsors, setSponsors] = useState<Sponsor[]>([]);
-  const [loading, setLoading] = useState(true);
+  // What this browser saw last time shows at once; the fresh list replaces it.
+  const [sponsors, setSponsors] = useState<Sponsor[]>(
+    () => peekData<Sponsor[]>("/sponsors") ?? []
+  );
+  const [loading, setLoading] = useState(
+    () => peekData<Sponsor[]>("/sponsors") === undefined
+  );
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<Chip>("all");
   const [location, setLocation] = useState<SponsorLocation>("cbd");
@@ -241,14 +246,6 @@ const Sponsors = () => {
 
         {role === "admin" && (
           <NewSponsorModal sponsors={sponsors} onCreated={loadSponsors} />
-        )}
-        {role === "admin" && (
-          <ImportOldSponsors
-            onImported={() => {
-              void loadSponsors();
-              setImageVersion((version) => version + 1);
-            }}
-          />
         )}
 
         {/* ONE SECTION PER AREA */}

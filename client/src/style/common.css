@@ -1,6 +1,3 @@
-@import url("https://fonts.bunny.net/css?family=alan-sans:300,400");
-@import url("https://fonts.bunny.net/css?family=amaranth:400,400i,700,700i");
-@import url("https://fonts.bunny.net/css?family=bitcount-single:100,200,300,400,500,600,700,800,900");
 @import "tailwindcss";
 
 @theme {
@@ -298,6 +295,10 @@ p {
   justify-content: center;
   padding: 0.25rem;
   width: auto;
+}
+
+.header--clear .header-menu-toggle {
+  color: #fff;
 }
 
 .header-profile-menu-shell {
