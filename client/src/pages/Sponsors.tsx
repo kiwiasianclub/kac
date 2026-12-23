@@ -106,7 +106,7 @@ const Sponsors = () => {
   const marqueeSponsors = [...uniqueSponsors, ...uniqueSponsors];
   return (
     <div className="sponsors-page mb-40">
-      <PageBanner title="OUR SPONSORS" />
+      <PageBanner title={"OUR\nSPONSORS"} tone="sponsors" />
 
       {/* MARQUEE + OVERLAPPING MEMBERSHIP CARD */}
       <div className="sponsors-marquee-shell">

@@ -570,6 +570,30 @@ export const COLOUR_GROUPS: ColourGroup[] = [
     ],
   },
   {
+    name: "Page banners",
+    settings: [
+      setting(
+        "banner-events",
+        "Events",
+        "#f2b719",
+        background(".page-banner--events")
+      ),
+      setting(
+        "banner-sponsors",
+        "Sponsors",
+        "#f7a58b",
+        background(".page-banner--sponsors")
+      ),
+      setting("banner-faq", "FAQ", "#8fd3e8", background(".page-banner--faq")),
+      setting(
+        "banner-contact",
+        "Contact",
+        "#b7dfa0",
+        background(".page-banner--contact")
+      ),
+    ],
+  },
+  {
     name: "About page",
     settings: [
       setting(

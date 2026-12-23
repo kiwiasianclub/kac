@@ -77,7 +77,7 @@ const Contact = () => {
     <div className="min-h-screen bg-yellow-light">
       <title>Kiwi Asian Club - Contact</title>
 
-      <PageBanner title="CONTACT US" mascotName="contact" />
+      <PageBanner title={"CONTACT\nUS"} tone="contact" mascotName="contact" />
 
       <section className="section">
         <div className="mx-auto flex w-full max-w-4xl flex-col items-center px-4 pb-12 lg:pb-24">

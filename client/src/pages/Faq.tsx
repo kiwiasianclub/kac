@@ -217,7 +217,7 @@ const Faq = () => {
 
   return (
     <div className="faq-container mb-40">
-      <PageBanner title="FREQUENTLY ASKED QUESTIONS" />
+      <PageBanner title={"FREQUENTLY ASKED\nQUESTIONS"} tone="faq" />
       {isAdmin ? (
         <section className="faq-admin-panel" aria-label="FAQ admin controls">
           <div className="faq-admin-panel-header">

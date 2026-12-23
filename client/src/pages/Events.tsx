@@ -107,7 +107,7 @@ const Events = () => {
       <title>Kiwi Asian Club - Events</title>
 
       {/** Title **/}
-      <PageBanner title="OUR EVENTS" />
+      <PageBanner title={"OUR\nEVENTS"} tone="events" />
 
       {/** Filters **/}
       <div className="events-content events-filters">

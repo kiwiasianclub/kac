@@ -14,26 +14,37 @@ const nameFor = (title: string) =>
  */
 const PageBanner = ({
   title,
+  tone,
   mascotName,
 }: {
+  /** One word per line: "OUR\nEVENTS". */
   title: string;
+  /** Which page this is. Each page's bar has its own colour. */
+  tone: "events" | "sponsors" | "faq" | "contact";
   /** Which mascot picture to show. Defaults to one named after the title. */
   mascotName?: string;
 }) => (
-  <header className="page-banner">
+  <section className={`page-banner page-banner--${tone}`}>
     <div className="page-banner__inner">
       <h1
         className={`page-banner__title${
-          title.length > 16 ? " page-banner__title--long" : ""
+          Math.max(...title.split("\n").map((line) => line.length)) > 11
+            ? " page-banner__title--long"
+            : ""
         }`}
       >
-        {title}
+        {title.split("\n").map((line, index) => (
+          <span key={line} className="page-banner__line">
+            {line}
+            {index < title.split("\n").length - 1 && <br />}
+          </span>
+        ))}
       </h1>
       <div className="page-banner__mascot">
         <TitleMascot name={mascotName ?? nameFor(title)} />
       </div>
     </div>
-  </header>
+  </section>
 );
 
 export default PageBanner;

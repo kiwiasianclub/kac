@@ -45,9 +45,12 @@ const Header = () => {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const headerRef = useRef<HTMLDivElement>(null);
-  // The About page runs its photo up behind the bar. The bar is clear while
+  // These pages run their top banner up behind the bar. The bar is clear while
   // the page is at the top and turns into the normal bar once it scrolls.
-  const overPhoto = location.pathname.replace(/\/+$/, "") === "/about";
+  const path = location.pathname.replace(/\/+$/, "");
+  const overPhoto = BANNER_PAGES.has(path);
+  // Only the About page's photo is dark enough to need white writing.
+  const whiteText = path === "/about";
   const [atTop, setAtTop] = useState(() => window.scrollY < 30);
   const [menuPath, setMenuPath] = useState(location.pathname);
   // Navigating away (including via browser back/forward) closes the drawer.
@@ -187,7 +190,9 @@ const Header = () => {
           : undefined
       }
       className={`header sticky top-0 z-50 flex items-center gap-2 px-[1.59rem] py-3 lg:p-6 w-full transition-colors duration-300 ${
-        clear ? "header--clear bg-transparent" : "bg-yellow-light"
+        clear
+          ? `header--clear bg-transparent${whiteText ? " header--on-photo" : ""}`
+          : "bg-yellow-light"
       }`}
     >
       {/** MOBILE ONLY - profile shortcut, balances the hamburger on the right */}
@@ -222,7 +227,7 @@ const Header = () => {
           ) : (
             <Link
               aria-label="Sign in"
-              className={`flex items-center ${clear ? "text-white/80" : "text-blue-medium/35"}`}
+              className={`flex items-center ${clear && whiteText ? "text-white/80" : "text-blue-medium/35"}`}
               to="/login"
             >
               <CircleUserRound aria-hidden="true" size={38} strokeWidth={1.5} />
@@ -247,7 +252,7 @@ const Header = () => {
           <div
             data-c="club-name"
             className={`flex-col font-sans! uppercase font-bold whitespace-nowrap m-0 transition-colors duration-300 ${
-              clear ? "text-white" : ""
+              clear && whiteText ? "text-white" : ""
             }`}
           >
             <p className="text-base! leading-none!">Kiwi</p>
@@ -416,5 +421,13 @@ const Header = () => {
     </div>
   );
 };
+
+const BANNER_PAGES = new Set([
+  "/about",
+  "/events",
+  "/sponsors",
+  "/faq",
+  "/contact",
+]);
 
 export default Header;
